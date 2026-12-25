@@ -404,7 +404,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
  <section class="panel" id="backupPanel"><h3>資料與備份</h3>
   <p class="note">記帳資料可同步至 Google Sheets，也可以從雲端還原或下載備份。</p>
   <div class="status" style="margin:12px 0"><span class="dot" id="backupDot"></span><span id="backupText">Google Sheets 尚未連線</span></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="syncCloudBtn">同步雲端</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
  </section>
  </div>
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
@@ -545,12 +545,16 @@ function render(){
 function esc(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-async function sync(action,item){
- if(!cfg.url)return;
+async function sendCloudPayload(payload,successMessage){
+ if(!cfg.url||!cfg.key){
+  $("syncText").textContent="請先設定 Google Sheets 網址及備份識別碼。";
+  $("syncDot").className="dot err";
+  return false;
+ }
  if(!cloudReady){
   $("syncText").textContent="雲端資料尚未載入，為避免覆蓋備份，暫停同步。";
   $("syncDot").className="dot err";
-  return;
+  return false;
  }
  $("syncText").textContent="正在同步 Google Sheets…";
  $("syncDot").className="dot";
@@ -558,13 +562,48 @@ async function sync(action,item){
   await fetch(cfg.url,{
    method:"POST",mode:"no-cors",
    headers:{"Content-Type":"text/plain;charset=utf-8"},
-   body:JSON.stringify({key:cfg.key,action,item,items})
+   body:JSON.stringify({key:cfg.key,...payload})
   });
-  $("syncText").textContent="已送出同步要求；請至試算表確認。";
+  $("syncText").textContent=successMessage+"；請至試算表確認。";
   $("syncDot").className="dot ok";
+  return true;
  }catch(e){
   $("syncText").textContent="同步失敗，資料仍保存在此瀏覽器。請稍後重試或匯出備份。";
   $("syncDot").className="dot err";
+  return false;
+ }
+}
+
+// Routine changes send only the affected record (or its ID for deletion).
+async function sync(action,item){
+ if(action==="delete"){
+  return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
+ }
+ return sendCloudPayload({action:"upsert",item},"已送出單筆新增／更新要求");
+}
+
+// This manual action intentionally sends the full local list to reorganize
+// both cloud tabs. It replaces the cloud list, so warn before proceeding.
+async function syncFullCloud(){
+ if(!cfg.url||!cfg.key){
+  $("syncText").textContent="請先設定 Google Sheets 網址及備份識別碼。";
+  $("syncDot").className="dot err";
+  $("settingsBtn").click();
+  return;
+ }
+ if(!cloudReady){
+  $("syncText").textContent="雲端資料尚未載入，請先從雲端還原後再同步。";
+  $("syncDot").className="dot err";
+  return;
+ }
+ const confirmed=confirm("將以這台裝置目前的全部紀錄整理並取代雲端清單。雲端有、但這台裝置沒有的紀錄會被移除。確定繼續？");
+ if(!confirmed)return;
+ const button=$("syncCloudBtn");
+ button.disabled=true;
+ try{
+  await sendCloudPayload({action:"replace",items},"已送出完整雲端整理要求（"+items.length+" 筆）");
+ }finally{
+  button.disabled=false;
  }
 }
 function loadCloudItems(){
@@ -773,6 +812,7 @@ window.deleteItem=async id=>{
 $("filterMonth").addEventListener("change",render);
 $("filterType").addEventListener("change",render);
 $("restoreBtn").onclick=()=>restoreCloudFromSheets();
+$("syncCloudBtn").onclick=()=>syncFullCloud();
 $("settingsBtn").onclick=()=>{
  $("scriptUrl").value=cfg.url||"";
  $("backupKey").value=cfg.key||"";
