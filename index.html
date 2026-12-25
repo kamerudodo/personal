@@ -131,7 +131,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  <section class="panel"><h3>資料與備份</h3>
   <p class="note">目前第一版會先將資料保存在此瀏覽器。設定 Google Apps Script 後，可在每次新增、修改或刪除時同步到你的 Google 試算表。</p>
   <div class="status" style="margin:12px 0"><span class="dot" id="backupDot"></span><span id="backupText">Google Sheets 尚未連線</span></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
  </section>
 </div>
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
@@ -182,6 +182,8 @@ let items=readJSON("ledger_items",[]);
 if(!Array.isArray(items))items=[];
 let cfg=readJSON("ledger_cfg",{url:"",key:""});
 if(!cfg||typeof cfg!=="object")cfg={url:"",key:""};
+// When cloud backup is configured, block edits until the cloud data has been loaded.
+let cloudReady=!(cfg.url&&cfg.key);
 
 function localDateString(d){
  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
@@ -271,6 +273,11 @@ function esc(s){
 }
 async function sync(action,item){
  if(!cfg.url)return;
+ if(!cloudReady){
+  $("syncText").textContent="雲端資料尚未載入，為避免覆蓋備份，暫停同步。";
+  $("syncDot").className="dot err";
+  return;
+ }
  $("syncText").textContent="正在同步 Google Sheets…";
  $("syncDot").className="dot";
  try{
@@ -286,12 +293,119 @@ async function sync(action,item){
   $("syncDot").className="dot err";
  }
 }
+function loadCloudItems(){
+ return new Promise((resolve,reject)=>{
+  if(!cfg.url||!cfg.key){reject(new Error("請先設定 Google Sheets 備份"));return;}
+  const callbackName="ledgerCloud_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+  const script=document.createElement("script");
+  let finished=false;
+  const cleanup=()=>{
+   if(finished)return;
+   finished=true;
+   clearTimeout(timer);
+   script.remove();
+   try{delete window[callbackName];}catch(e){window[callbackName]=undefined;}
+  };
+  const timer=setTimeout(()=>{
+   cleanup();
+   reject(new Error("雲端讀取逾時，請確認網路或 Apps Script 部署版本。"));
+  },20000);
+  window[callbackName]=payload=>{
+   cleanup();
+   if(!payload||payload.success!==true||!Array.isArray(payload.items)){
+    reject(new Error(payload&&payload.error?payload.error:"雲端回傳資料格式不正確。"));
+    return;
+   }
+   resolve(payload.items);
+  };
+  script.onerror=()=>{
+   cleanup();
+   reject(new Error("無法連線到 Google Apps Script，請確認網址及部署權限。"));
+  };
+  const separator=cfg.url.includes("?")?"&":"?";
+  script.src=cfg.url+separator+
+   "action=read&key="+encodeURIComponent(cfg.key)+
+   "&callback="+encodeURIComponent(callbackName)+
+   "&_="+Date.now();
+  document.head.appendChild(script);
+ });
+}
+
+function cloudTimestamp(value,transactionDate){
+ if(typeof value==="number"&&Number.isFinite(value))return value;
+ const text=String(value||"").trim();
+ const match=text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/);
+ if(match){
+  return Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),
+   Number(match[4])-8,Number(match[5]),Number(match[6]));
+ }
+ const parsed=Date.parse(text);
+ if(Number.isFinite(parsed))return parsed;
+ const fallback=String(transactionDate||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ return fallback?Date.UTC(Number(fallback[1]),Number(fallback[2])-1,Number(fallback[3]),0,-480):Date.now();
+}
+
+async function restoreCloudFromSheets(){
+ if(!cfg.url||!cfg.key){
+  cloudReady=true;
+  $("syncText").textContent="請先設定 Google Sheets 網址及備份識別碼。";
+  $("syncDot").className="dot err";
+  $("settingsModal").classList.add("open");
+  return false;
+ }
+ cloudReady=false;
+ $("syncText").textContent="正在從 Google Sheets 載入收入與支出紀錄…";
+ $("syncDot").className="dot";
+ render();
+ try{
+  const cloudItems=await loadCloudItems();
+  const localItems=Array.isArray(items)?items.slice():[];
+  const cloudIds=new Set(cloudItems.map(x=>String(x.id)));
+  const merged=new Map();
+
+  // Cloud records are authoritative for matching IDs. Keep local-only records
+  // so unsynced entries from this browser are not discarded.
+  cloudItems.forEach(x=>merged.set(String(x.id),x));
+  localItems.forEach(x=>{
+   const id=String(x.id||"");
+   if(id&&!merged.has(id))merged.set(id,x);
+  });
+
+  const localOnly=localItems.filter(x=>x&&x.id&&!cloudIds.has(String(x.id)));
+  items=Array.from(merged.values());
+  safeSet("ledger_items",JSON.stringify(items));
+  cloudReady=true;
+  render();
+
+  $("syncText").textContent="雲端載入完成，共 "+cloudItems.length+" 筆；目前合併後 "+items.length+" 筆紀錄。";
+  $("syncDot").className="dot ok";
+
+  // If this browser had local-only records, send the merged list back so the
+  // cloud backup also contains those records.
+  if(localOnly.length){
+   await sync("restore",null);
+  }
+  return true;
+ }catch(error){
+  cloudReady=false;
+  $("syncText").textContent="雲端載入失敗，為保護備份已暫停新增／編輯／刪除。"+error.message+" 請檢查設定後重新整理。";
+  $("syncDot").className="dot err";
+  render();
+  return false;
+ }
+}
+
 function makeId(){
  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
  return "item-"+Date.now()+"-"+Math.random().toString(36).slice(2,10);
 }
 $("entryForm").addEventListener("submit",e=>{
  e.preventDefault();
+ if(!cloudReady){
+  $("saveFeedback").textContent="正在載入雲端資料，請稍候再新增或修改。";
+  $("saveFeedback").classList.add("show");
+  return;
+ }
 
  const itemName=$("itemName").value.trim();
  const amount=Number($("amount").value);
@@ -343,6 +457,7 @@ $("entryForm").addEventListener("submit",e=>{
 });
 
 window.editItem=id=>{
+ if(!cloudReady){alert("雲端資料尚未載入，請稍候再編輯。");return;}
  const x=items.find(a=>a.id===id);
  if(!x)return;
  editingId=id;
@@ -356,6 +471,7 @@ window.editItem=id=>{
  $("entry").scrollIntoView({behavior:"smooth",block:"start"});
 };
 window.deleteItem=async id=>{
+ if(!cloudReady){alert("雲端資料尚未載入，請稍候再刪除。");return;}
  if(!confirm("確定刪除這筆紀錄？"))return;
  const removed=items.find(x=>x.id===id);
  items=items.filter(x=>x.id!==id);
@@ -368,6 +484,7 @@ window.deleteItem=async id=>{
 };
 $("filterMonth").addEventListener("change",render);
 $("filterType").addEventListener("change",render);
+$("restoreBtn").onclick=()=>restoreCloudFromSheets();
 $("settingsBtn").onclick=()=>{
  $("scriptUrl").value=cfg.url||"";
  $("backupKey").value=cfg.key||"";
@@ -375,11 +492,12 @@ $("settingsBtn").onclick=()=>{
  $("settingsModal").classList.add("open");
 };
 $("closeSettings").onclick=()=>$("settingsModal").classList.remove("open");
-$("saveSettings").onclick=()=>{
+$("saveSettings").onclick=async()=>{
  cfg={url:$("scriptUrl").value.trim(),key:$("backupKey").value};
  safeSet("ledger_cfg",JSON.stringify(cfg));
- $("settingsMsg").textContent="設定已儲存。請新增一筆測試資料，並確認試算表是否收到。";
- render();
+ $("settingsMsg").textContent="設定已儲存，正在從雲端載入紀錄…";
+ $("settingsModal").classList.remove("open");
+ await restoreCloudFromSheets();
 }$("exportBtn").onclick=()=>{
  if(!window.XLSX){
   alert("Excel 匯出元件尚未載入，請確認網路連線後重新整理頁面再試一次。");
@@ -446,6 +564,7 @@ function download(name,data,mime){
  setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
 render();
+if(cfg.url&&cfg.key)restoreCloudFromSheets();
 
 </script>
 
