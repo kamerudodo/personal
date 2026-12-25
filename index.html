@@ -302,6 +302,8 @@ $("entryForm").addEventListener("submit",e=>{
  }
 
  const wasEditing=Boolean(editingId);
+ // Preserve the original creation timestamp when editing an existing record.
+ const originalItem=wasEditing?items.find(a=>a.id===editingId):null;
  const x={
   id:editingId||makeId(),
   type,
@@ -310,7 +312,9 @@ $("entryForm").addEventListener("submit",e=>{
   currency:$("currency").value,
   date,
   category:$("category").value,
-  createdAt:Date.now()
+  createdAt:wasEditing && originalItem && originalItem.createdAt
+   ? originalItem.createdAt
+   : Date.now()
  };
 
  if(wasEditing)items=items.map(a=>a.id===editingId?x:a);
