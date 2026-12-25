@@ -167,6 +167,42 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  height:46px;
  padding:0 12px;
 }
+
+/* Align every field with the same fixed-label / value layout and typography. */
+#entryForm .prefix-control .prefix-text{
+ color:var(--muted)!important;
+ font-family:inherit!important;
+ font-size:14px!important;
+ font-weight:400!important;
+ line-height:1.4!important;
+}
+#entryForm .prefix-control input,
+#entryForm .prefix-control select{
+ flex:1 1 auto;
+ min-width:0;
+ width:100%;
+ height:100%;
+ margin:0;
+ padding:0;
+ border:0!important;
+ border-radius:0;
+ outline:none;
+ box-shadow:none!important;
+ background:transparent;
+ color:var(--ink)!important;
+ font-family:inherit!important;
+ font-size:14px!important;
+ font-weight:400!important;
+ line-height:1.4!important;
+}
+#entryForm .prefix-control select{
+ padding-right:24px;
+ cursor:pointer;
+}
+#entryForm .prefix-control input[type="date"]{
+ -webkit-appearance:none;
+ appearance:none;
+}
 </style>
 </head>
 <body>
@@ -187,9 +223,9 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
   <div class="toggle type-switch" role="group" aria-label="收支類型"><button type="button" class="selected" data-type="expense" aria-pressed="true">支出</button><button type="button" data-type="income" aria-pressed="false">收入</button></div>
   <label class="field-label"><span class="sr-only">項目</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">項目 |</span><input id="itemName" maxlength="80" placeholder="" aria-label="項目" required></span></label>
   <label class="field-label"><span class="sr-only">金額</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">金額 |</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="" aria-label="金額" required></span></label>
-  <label class="field-label"><span class="sr-only">幣別</span><select id="currency" aria-label="幣別"><option value="TWD">幣別｜TWD 台幣</option><option value="JPY">幣別｜JPY 日圓（¥）</option></select></label>
+  <label class="field-label"><span class="sr-only">幣別</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">幣別 |</span><select id="currency" aria-label="幣別"><option value="TWD">TWD 台幣</option><option value="JPY">JPY 日圓（¥）</option></select></span></label>
   <label class="field-label"><span class="sr-only">日期</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">日期 |</span><input id="date" type="date" aria-label="日期" required></span></label>
-  <label class="field-label"><span class="sr-only">種類</span><select id="category" aria-label="種類" required><option value="卡牌">種類｜卡牌</option><option value="門票">種類｜門票</option></select></label>
+  <label class="field-label"><span class="sr-only">種類</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">種類 |</span><select id="category" aria-label="種類" required><option value="卡牌">卡牌</option><option value="門票">門票</option></select></span></label>
   <button class="primary" type="submit" id="saveBtn">加入記帳</button>
   <div id="saveFeedback" class="save-feedback" role="status" aria-live="polite"></div>
   <div class="status"><span class="dot" id="syncDot"></span><span id="syncText">資料儲存在此瀏覽器；尚未設定 Google Sheets 備份。</span></div>
@@ -288,7 +324,7 @@ function setType(t){
  });
  const category=$("category");
  const previous=category.value;
- category.innerHTML=cats[type].map(x=>`<option value="${x}">種類｜${x}</option>`).join("");
+ category.innerHTML=cats[type].map(x=>`<option value="${x}">${x}</option>`).join("");
  if(cats[type].includes(previous))category.value=previous;
  $("entryTitle").textContent=type==="income"?"新增一筆收入":"新增一筆花費";
 }
