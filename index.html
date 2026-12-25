@@ -283,6 +283,19 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 .entry-column{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
 .entry-column>.panel{min-width:0}
 @media(max-width:800px){.entry-column{gap:14px}}
+/* Compact item/date/amount list with a trailing delete icon. */
+.transaction-table{width:100%;border-collapse:collapse;min-width:420px;table-layout:auto}
+.transaction-table th{padding:12px 10px;text-align:left;color:var(--muted);font-size:13px;font-weight:650;border-bottom:1px solid var(--line)}
+.transaction-table td{padding:14px 10px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+.transaction-table .item-edit{padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;text-align:left;cursor:pointer}
+.transaction-table .item-edit:hover{text-decoration:underline}
+.transaction-table .record-date{white-space:nowrap;color:var(--ink)}
+.transaction-table .record-amount{text-align:right;white-space:nowrap;font-weight:500}
+.transaction-table th:nth-child(3){text-align:right}
+.transaction-table .delete-column,.transaction-table .delete-cell{width:34px;padding-left:4px;padding-right:4px;text-align:center}
+.transaction-table .record-delete{width:28px;height:30px;border:0;background:transparent;color:#BD8B8B;font-size:23px;line-height:1;cursor:pointer;padding:0}
+.transaction-table .record-delete:hover{color:var(--red)}
+@media(max-width:480px){.transaction-table{min-width:360px}.transaction-table th,.transaction-table td{padding:12px 7px;font-size:13px}.transaction-table .delete-column,.transaction-table .delete-cell{width:28px;padding-left:2px;padding-right:2px}}
 </style>
 </head>
 <body>
@@ -327,7 +340,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   <p>依幣別分開統計，不混合加總</p>
  </div>
  <div class="toolbar record-list-toolbar"><h4 style="margin:0">交易紀錄 <span class="sub" id="recordCount"></span></h4></div>
- <div class="tablewrap transaction-tablewrap"><table class="transaction-table"><thead><tr><th>日期／項目</th><th>分類</th><th>金額</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
+ <div class="tablewrap transaction-tablewrap"><table class="transaction-table"><thead><tr><th>項目</th><th>日期</th><th>金額</th><th class="delete-column" aria-label="刪除"></th></tr></thead><tbody id="recordsBody"></tbody></table></div>
  <div class="empty" id="emptyState">目前還沒有紀錄，新增第一筆記帳吧。</div>
 </section>
 </div>
@@ -457,10 +470,10 @@ function render(){
   const amount=(x.type==="income"?"+":"−")+fmt(x.amount,x.currency);
   const tone=x.type==="income"?"income":"expense";
   return `<tr>
-   <td><b>${esc(name)}</b><br><span class="sub">${esc(x.date||"")}</span></td>
-   <td><span class="tag">${esc(x.category||"")}</span></td>
-   <td class="${tone}">${amount}</td>
-   <td><div class="actions"><button type="button" onclick="editItem(&quot;${esc(x.id)}&quot;)">編輯</button><button type="button" class="danger" onclick="deleteItem(&quot;${esc(x.id)}&quot;)">刪除</button></div></td>
+   <td><button class="item-edit" type="button" onclick="editItem(&quot;${esc(x.id)}&quot;)" title="點擊編輯">${esc(name)}</button></td>
+   <td class="record-date">${esc(x.date||"")}</td>
+   <td class="${tone} record-amount">${amount}</td>
+   <td class="delete-cell"><button class="record-delete" type="button" onclick="deleteItem(&quot;${esc(x.id)}&quot;)" aria-label="刪除 ${esc(name)}" title="刪除">×</button></td>
   </tr>`;
  }).join("");
 
