@@ -230,15 +230,36 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  .currency-total{font-size:20px}
  .expense-record-main{gap:8px}
 }
+
+/* Main ledger title, positioned like the section heading in the reference layout. */
+.ledger-heading{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ margin:28px 2px 18px;
+}
+.ledger-heading h1{
+ margin:0;
+ color:#263f43;
+ font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;
+ font-size:30px;
+ font-weight:500;
+ letter-spacing:.035em;
+ line-height:1.45;
+}
+@media(max-width:800px){
+ .ledger-heading{margin:24px 2px 14px}
+ .ledger-heading h1{font-size:27px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header>
- <div class="brand"><h1>記帳工具</h1></div>
-</header>
 <section class="hero" id="overview"><div><div class="eyebrow">YOUR MONEY, CLEARLY</div><h2>每一筆，都好好記下。</h2><p>簡單記帳，掌握日常收支。</p></div><div class="month" id="monthLabel"></div></section>
 
+<section class="ledger-heading" aria-label="記帳區標題">
+ <h1>記帳工具</h1>
+</section>
 <div class="layout">
 <section class="panel" id="entry">
  <h3 id="entryTitle">新增一筆花費</h3>
