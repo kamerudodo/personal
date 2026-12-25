@@ -627,10 +627,10 @@ $("entryForm").addEventListener("submit",e=>{
  $("filterType").value="";
  persist();
 
- e.target.reset();
- $("date").value=localDateString(new Date());
- $("currency").value="TWD";
- setType("expense");
+ // Clear only the text and amount inputs. Keep the user's current
+ // income/expense, currency, date, and category selections for the next entry.
+ $("itemName").value="";
+ $("amount").value="";
  $("saveBtn").textContent="加入記帳";
 
  $("saveFeedback").textContent=wasEditing?"已更新紀錄，交易紀錄已同步更新。":"已加入記帳，紀錄已顯示在下方。";
