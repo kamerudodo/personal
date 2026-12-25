@@ -87,6 +87,12 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 }
 @media(max-width:340px){#entryForm .row{grid-template-columns:1fr}}
 
+
+/* Requested simple single-column entry form: item, amount, currency, date, category. */
+#entryForm .money-row,
+#entryForm .date-category-row{
+ grid-template-columns:minmax(0,1fr)!important;
+}
 </style>
 </head>
 <body>
