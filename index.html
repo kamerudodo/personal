@@ -93,6 +93,20 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 #entryForm .date-category-row{
  grid-template-columns:minmax(0,1fr)!important;
 }
+
+/* Keep field names inside controls while retaining accessible labels. */
+#entryForm .sr-only{
+ position:absolute!important;
+ width:1px!important;
+ height:1px!important;
+ padding:0!important;
+ margin:-1px!important;
+ overflow:hidden!important;
+ clip:rect(0,0,0,0)!important;
+ white-space:nowrap!important;
+ border:0!important;
+}
+#entryForm .field-label{display:block;width:100%;margin:0;}
 </style>
 </head>
 <body>
@@ -111,15 +125,11 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  <h3 id="entryTitle">新增一筆花費</h3>
  <form id="entryForm">
   <div class="toggle type-switch" role="group" aria-label="收支類型"><button type="button" class="selected" data-type="expense" aria-pressed="true">支出</button><button type="button" data-type="income" aria-pressed="false">收入</button></div>
-  <label>項目<input id="itemName" maxlength="80" placeholder="例如：晚餐、車票" required></label>
-  <div class="row money-row">
-   <label>金額<input id="amount" type="number" min="0.01" step="0.01" placeholder="輸入金額" required></label>
-   <label>幣別<select id="currency"><option value="TWD">TWD｜台幣</option><option value="JPY">JPY｜日圓</option></select></label>
-  </div>
-  <div class="row date-category-row">
-   <label>日期<input id="date" type="date" required></label>
-   <label>種類<select id="category" required><option value="卡牌">卡牌</option><option value="門票">門票</option></select></label>
-  </div>
+  <label class="field-label"><span class="sr-only">項目</span><input id="itemName" maxlength="80" placeholder="項目，例如：晚餐、車票" aria-label="項目" required></label>
+  <label class="field-label"><span class="sr-only">金額</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="金額，輸入金額" aria-label="金額" required></label>
+  <label class="field-label"><span class="sr-only">幣別</span><select id="currency" aria-label="幣別"><option value="TWD">幣別｜TWD 台幣</option><option value="JPY">幣別｜JPY 日圓（¥）</option></select></label>
+  <label class="field-label"><span class="sr-only">日期</span><input id="date" type="date" aria-label="日期" required></label>
+  <label class="field-label"><span class="sr-only">種類</span><select id="category" aria-label="種類" required><option value="卡牌">種類｜卡牌</option><option value="門票">種類｜門票</option></select></label>
   <button class="primary" type="submit" id="saveBtn">加入記帳</button>
   <div id="saveFeedback" class="save-feedback" role="status" aria-live="polite"></div>
   <div class="status"><span class="dot" id="syncDot"></span><span id="syncText">資料儲存在此瀏覽器；尚未設定 Google Sheets 備份。</span></div>
@@ -218,7 +228,7 @@ function setType(t){
  });
  const category=$("category");
  const previous=category.value;
- category.innerHTML=cats[type].map(x=>`<option value="${x}">${x}</option>`).join("");
+ category.innerHTML=cats[type].map(x=>`<option value="${x}">種類｜${x}</option>`).join("");
  if(cats[type].includes(previous))category.value=previous;
  $("entryTitle").textContent=type==="income"?"新增一筆收入":"新增一筆花費";
 }
