@@ -716,15 +716,25 @@ async function pollCloudChanges(){
  let more=false;
  try{
   const p=await loadCloudChanges();let changed=false,settled=false;
+  const latestRemoteById=new Map();
   for(const e of p.changes){
    const own=pendingOps.find(o=>o.opId===e.opId);
    if(own){acknowledgeOperation(own,e);changed=true;settled=true;continue;}
-   if(pendingOps.some(o=>o.id===e.id&&!o.blocked)){await handleSyncConflict(e.id,e);changed=true;}
-   else{applyRemoteEntry(e);changed=true;}
+   const previous=latestRemoteById.get(e.id);
+   if(!previous||Number(e.revision||0)>Number(previous.revision||0))latestRemoteById.set(e.id,e);
+  }
+  for(const e of latestRemoteById.values()){
+   if(pendingOps.some(o=>o.id===e.id&&!o.blocked))await handleSyncConflict(e.id,e);
+   else applyRemoteEntry(e);
+   changed=true;
   }
   for(const e of p.results){
-   if(e.status==="conflict"&&pendingOps.some(o=>o.opId===e.opId)){await handleSyncConflict(e.id,e);changed=true;settled=true;}
-   else if(e.status==="ok"){const own=pendingOps.find(o=>o.opId===e.opId);if(own){acknowledgeOperation(own,e);changed=true;settled=true;}}
+   if(e.status==="conflict"&&pendingOps.some(o=>o.opId===e.opId)){
+    await handleSyncConflict(e.id,e);changed=true;settled=true;
+   }else if(e.status==="ok"){
+    const own=pendingOps.find(o=>o.opId===e.opId);
+    if(own){acknowledgeOperation(own,e);changed=true;settled=true;}
+   }
   }
   syncCursor=Math.max(syncCursor,Number(p.cursor||syncCursor));
   syncRevision=Math.max(syncRevision,Number(p.revision||0));saveSyncRevision();
