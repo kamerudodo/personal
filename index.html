@@ -457,8 +457,15 @@ let cfg=readJSON("ledger_cfg",{url:"",key:""});
 if(!cfg||typeof cfg!=="object")cfg={url:"",key:""};
 // When cloud backup is configured, block edits until the cloud data has been loaded.
 let cloudReady=!(cfg.url&&cfg.key);
-// Enabled automatically when the deployed Apps Script advertises incremental-sync support.
-let incrementalCloudReady=false;
+let cloudSyncVersion=Number(safeGet("ledger_sync_version","0"))||0;
+let incrementalCloudReady=cloudSyncVersion>=3;
+let syncRevision=Number(safeGet("ledger_sync_revision","0"))||0;
+let clientId=safeGet("ledger_client_id","");
+if(!clientId){clientId=makeId();safeSet("ledger_client_id",clientId);}
+let pendingOps=readJSON("ledger_pending_ops",[]);
+if(!Array.isArray(pendingOps))pendingOps=[];
+let flushInFlight=false,pollInFlight=false,pollTimer=null;
+const resolvingConflicts=new Set();
 
 function localDateString(d){
  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
@@ -576,13 +583,41 @@ async function sendCloudPayload(payload,successMessage){
  }
 }
 
-// Routine changes send only the affected record once the new Apps Script is deployed.
-// Until then, preserve compatibility by sending the full list to the legacy endpoint.
-async function sync(action,item){
- if(incrementalCloudReady){
-  if(action==="delete"){
-   return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
-  }
+function savePendingOps(){safeSet("ledger_pending_ops",JSON.stringify(pendingOps));}
+function saveSyncRevision(){safeSet("ledger_sync_revision",String(syncRevision));}
+function stripLocalVersion(item){const x={...item};delete x._version;return x;}
+function expectedVersion(id,fallback){
+ const same=pendingOps.filter(o=>o.id===id&&!o.blocked);
+ return same.length?Number(same[same.length-1].baseVersion||0)+1:Number(fallback||0);
+}
+function queueOperation(action,record,base){
+ const id=String(record&&record.id||"");if(!id)return;
+ const version=expectedVersion(id,base===undefined?(record._version||0):base);
+ const item=action==="upsert"?{...record,_version:version}:null;
+ if(item){const i=items.findIndex(x=>x.id===id);if(i>=0)items[i]=item;}
+ pendingOps.push({opId:makeId(),action,id,baseVersion:version,item:item?stripLocalVersion(item):null,blocked:false});
+ savePendingOps();safeSet("ledger_items",JSON.stringify(items));render();
+}
+async function flushPendingOps(){
+ if(!cfg.url||!cloudReady||!incrementalCloudReady||flushInFlight||navigator.onLine===false)return;
+ const batch=pendingOps.filter(o=>!o.blocked).slice(0,25);if(!batch.length)return;
+ flushInFlight=true;
+ try{
+  await fetch(cfg.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},
+   body:JSON.stringify({key:cfg.key,action:"batch",clientId,operations:batch})});
+  $("syncText").textContent="已送出 "+batch.length+" 筆變動，等待雲端確認…";$("syncDot").className="dot";
+  window.setTimeout(pollCloudChanges,1200);
+ }catch(err){
+  $("syncText").textContent="目前離線；"+pendingOps.length+" 筆變動已保留在本機，連線恢復後會自動補送。";
+  $("syncDot").className="dot err";
+ }finally{flushInFlight=false;}
+}
+async function sync(action,item,baseVersion){
+ if(!cfg.url)return false;
+ if(!cloudReady){$("syncText").textContent="雲端資料尚未載入，暫停同步。";$("syncDot").className="dot err";return false;}
+ if(incrementalCloudReady){queueOperation(action,item,baseVersion);if(navigator.onLine!==false)flushPendingOps();return true;}
+ if(cloudSyncVersion>=2){
+  if(action==="delete")return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
   return sendCloudPayload({action:"upsert",item},"已送出單筆新增／更新要求");
  }
  return sendCloudPayload({action:"replace",items},"舊版雲端服務相容同步（"+items.length+" 筆）");
@@ -611,8 +646,10 @@ function loadCloudItems(){
     reject(new Error(payload&&payload.error?payload.error:"雲端回傳資料格式不正確。"));
     return;
    }
-   incrementalCloudReady=Number(payload.syncVersion||0)>=2;
-   resolve(payload.items);
+   cloudSyncVersion=Number(payload.syncVersion||0);
+   incrementalCloudReady=cloudSyncVersion>=3;
+   safeSet("ledger_sync_version",String(cloudSyncVersion));
+   resolve({items:payload.items,revision:Number(payload.revision||0)});
   };
   script.onerror=()=>{
    cleanup();
@@ -627,6 +664,76 @@ function loadCloudItems(){
  });
 }
 
+function loadCloudChanges(){
+ return new Promise((resolve,reject)=>{
+  const cb="ledgerDelta_"+Date.now()+"_"+Math.random().toString(36).slice(2,8),script=document.createElement("script");let done=false;
+  const clean=()=>{if(done)return;done=true;clearTimeout(timer);script.remove();try{delete window[cb];}catch(e){window[cb]=undefined;}};
+  const timer=setTimeout(()=>{clean();reject(new Error("雲端變更讀取逾時"));},20000);
+  window[cb]=p=>{clean();if(!p||p.success!==true||!Array.isArray(p.changes)||!Array.isArray(p.results)){reject(new Error(p&&p.error||"雲端變更格式錯誤"));return;}resolve(p);};
+  script.onerror=()=>{clean();reject(new Error("無法讀取雲端變更"));};
+  const sep=cfg.url.includes("?")?"&":"?";
+  script.src=cfg.url+sep+"action=changes&key="+encodeURIComponent(cfg.key)+"&since="+encodeURIComponent(syncRevision)+
+   "&clientId="+encodeURIComponent(clientId)+"&pending="+encodeURIComponent(pendingOps.map(o=>o.opId).join(","))+
+   "&callback="+encodeURIComponent(cb)+"&_="+Date.now();
+  document.head.appendChild(script);
+ });
+}
+function applyRemoteEntry(e){
+ if(e.action==="delete")items=items.filter(x=>x.id!==e.id);
+ else if(e.action==="upsert"&&e.item){const i=items.findIndex(x=>x.id===e.id);if(i>=0)items[i]=e.item;else items.push(e.item);}
+}
+function acknowledgeOperation(op,e){
+ pendingOps=pendingOps.filter(x=>x.opId!==op.opId);
+ if(op.action==="upsert"){const local=items.find(x=>x.id===op.id);if(local)local._version=Number(e.version||0);}
+ savePendingOps();
+}
+async function handleSyncConflict(id,e){
+ if(resolvingConflicts.has(id)||!pendingOps.some(o=>o.id===id))return;
+ resolvingConflicts.add(id);
+ try{
+  const local=items.find(x=>x.id===id)||null,version=Number(e.version||0);
+  const deleted=e.action==="delete"||(!e.item&&version>0);
+  const keep=confirm("這筆紀錄已在另一台裝置更新或刪除。\n\n確定：保留本機版本並重新提交。\n取消：採用雲端版本，放棄本機變動。");
+  pendingOps=pendingOps.filter(o=>o.id!==id);
+  if(keep){
+   if(deleted&&local){const restored={...local,id:makeId(),_version:0};items=items.map(x=>x.id===id?restored:x);pendingOps.push({opId:makeId(),action:"upsert",id:restored.id,baseVersion:0,item:stripLocalVersion(restored),blocked:false});}
+   else if(local){local._version=version;pendingOps.push({opId:makeId(),action:"upsert",id,baseVersion:version,item:stripLocalVersion(local),blocked:false});}
+   else if(!deleted)pendingOps.push({opId:makeId(),action:"delete",id,baseVersion:version,item:null,blocked:false});
+  }else if(e.item&&!deleted)applyRemoteEntry({action:"upsert",id,item:e.item});
+  else items=items.filter(x=>x.id!==id);
+  savePendingOps();safeSet("ledger_items",JSON.stringify(items));render();
+ }finally{resolvingConflicts.delete(id);}
+}
+async function pollCloudChanges(){
+ if(!cfg.url||!cloudReady||!incrementalCloudReady||pollInFlight)return;
+ pollInFlight=true;
+ try{
+  const p=await loadCloudChanges();let changed=false;
+  for(const e of p.changes){
+   const own=pendingOps.find(o=>o.opId===e.opId);
+   if(own){acknowledgeOperation(own,e);changed=true;continue;}
+   if(pendingOps.some(o=>o.id===e.id&&!o.blocked)){await handleSyncConflict(e.id,e);changed=true;}
+   else{applyRemoteEntry(e);changed=true;}
+  }
+  for(const e of p.results){
+   if(e.status==="conflict"&&pendingOps.some(o=>o.opId===e.opId)){await handleSyncConflict(e.id,e);changed=true;}
+   else if(e.status==="ok"){const own=pendingOps.find(o=>o.opId===e.opId);if(own){acknowledgeOperation(own,e);changed=true;}}
+  }
+  syncRevision=Math.max(syncRevision,Number(p.revision||0));saveSyncRevision();
+  if(changed){safeSet("ledger_items",JSON.stringify(items));render();}
+  if(pendingOps.some(o=>!o.blocked))flushPendingOps();
+  else if(p.changes.length){$("syncText").textContent="已取得其他裝置的 "+p.changes.length+" 筆更新。";$("syncDot").className="dot ok";}
+  else if(!pendingOps.length){$("syncText").textContent="雲端資料已是最新。";$("syncDot").className="dot ok";}
+ }catch(err){
+  if(navigator.onLine===false)$("syncText").textContent="目前離線；變動保留在本機，網路恢復後會自動補送。";
+ }finally{pollInFlight=false;}
+}
+function startCloudPolling(){
+ if(!incrementalCloudReady||!cfg.url||pollTimer)return;
+ pollTimer=window.setInterval(()=>{pollCloudChanges();flushPendingOps();},30000);
+}
+window.addEventListener("online",()=>{flushPendingOps();pollCloudChanges();});
+window.addEventListener("focus",()=>{if(document.visibilityState!=="hidden")pollCloudChanges();});
 function cloudTimestamp(value,transactionDate){
  if(typeof value==="number"&&Number.isFinite(value))return value;
  const text=String(value||"").trim();
@@ -654,28 +761,31 @@ async function restoreCloudFromSheets(){
  $("syncDot").className="dot";
  render();
  try{
-  const cloudItems=await loadCloudItems();
-
-  // The cloud is the source of truth for a manual restore.
-  // A record deleted directly in Google Sheets must disappear locally too.
-  // Do not merge local-only records back into the restored list.
-  items=cloudItems.map(x=>({
-   ...x,
-   createdAt:cloudTimestamp(x.createdAt,x.date)
-  }));
-  safeSet("ledger_items",JSON.stringify(items));
-  cloudReady=true;
-  render();
-
-  $("syncText").textContent="已從雲端還原 "+items.length+" 筆紀錄；網站清單已與 Google Sheets 一致。"+(incrementalCloudReady?" 增量同步已啟用。":" 目前使用相容同步；更新 Apps Script 後即可啟用單筆同步。");
+  const snapshot=await loadCloudItems();
+  const cloudItems=snapshot.items.map(x=>({...x,createdAt:cloudTimestamp(x.createdAt,x.date)}));
+  syncRevision=Number(snapshot.revision||0);saveSyncRevision();safeSet("ledger_has_cloud_snapshot","1");
+  items=cloudItems;
+  if(incrementalCloudReady){
+   pendingOps.forEach(op=>{
+    if(op.action==="upsert"&&op.item){const local={...op.item,_version:Number(op.baseVersion||0)},i=items.findIndex(x=>x.id===op.id);if(i>=0)items[i]=local;else items.push(local);}
+    else if(op.action==="delete")items=items.filter(x=>x.id!==op.id);
+   });
+   savePendingOps();
+  }
+  safeSet("ledger_items",JSON.stringify(items));cloudReady=true;render();
+  $("syncText").textContent="已從雲端載入 "+cloudItems.length+" 筆紀錄。"+(incrementalCloudReady?" 增量同步、批次補送及版本衝突保護已啟用。":" 目前使用相容同步；請更新 Apps Script 以啟用新同步方式。");
   $("syncDot").className="dot ok";
+  if(incrementalCloudReady){startCloudPolling();if(pendingOps.some(o=>!o.blocked))flushPendingOps();}
   return true;
  }catch(error){
+  if(safeGet("ledger_has_cloud_snapshot","")==="1"){
+   cloudReady=true;render();
+   $("syncText").textContent="目前無法連線到雲端；已切換離線模式。本機變動會先保存，連線恢復後自動補送。";
+   $("syncDot").className="dot";if(incrementalCloudReady)startCloudPolling();return false;
+  }
   cloudReady=false;
-  $("syncText").textContent="雲端載入失敗，為保護備份已暫停新增／編輯／刪除。"+error.message+" 請檢查設定後重新整理。";
-  $("syncDot").className="dot err";
-  render();
-  return false;
+  $("syncText").textContent="雲端載入失敗，因尚無可用的本機雲端快照，暫停新增／編輯／刪除。"+error.message;
+  $("syncDot").className="dot err";render();return false;
  }
 }
 
@@ -739,7 +849,8 @@ $("entryForm").addEventListener("submit",e=>{
   category:$("category").value,
   createdAt:wasEditing && originalItem && originalItem.createdAt
    ? originalItem.createdAt
-   : Date.now()
+   : Date.now(),
+  _version:wasEditing&&originalItem?Number(originalItem._version||0):0
  };
 
  if(wasEditing)items=items.map(a=>a.id===editingId?x:a);
@@ -763,7 +874,7 @@ $("entryForm").addEventListener("submit",e=>{
  window.setTimeout(()=>$("saveFeedback").classList.remove("show"),4500);
 
  // Do not hold up the visible save confirmation while backup is attempted.
- sync("upsert",x);
+ sync("upsert",x,x._version);
 });
 
 window.editItem=id=>{
@@ -786,7 +897,7 @@ window.deleteItem=async id=>{
  const removed=items.find(x=>x.id===id);
  items=items.filter(x=>x.id!==id);
  persist();
- await sync("delete",{id});
+ await sync("delete",{id},removed?Number(removed._version||0):0);
  if(removed){
   $("saveFeedback").textContent="已刪除紀錄。";
   $("saveFeedback").classList.add("show");
@@ -940,7 +1051,7 @@ $("exportBtn").onclick=async()=>{
   alert("Excel 匯出失敗，請重新整理頁面後再試一次。");
  }
 };;
-$("jsonBtn").onclick=()=>download("ledger-backup.json",JSON.stringify({exportedAt:new Date().toISOString(),items},null,2),"application/json");
+$("jsonBtn").onclick=()=>download("ledger-backup.json",JSON.stringify({exportedAt:new Date().toISOString(),items,pendingOps},null,2),"application/json");
 function download(name,data,mime){
  const a=document.createElement("a");
  const u=URL.createObjectURL(new Blob([data],{type:mime}));
