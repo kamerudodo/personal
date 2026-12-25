@@ -616,7 +616,7 @@ async function flushPendingOps(){
 async function sync(action,item,baseVersion){
  if(!cfg.url)return false;
  if(!cloudReady){$("syncText").textContent="雲端資料尚未載入，暫停同步。";$("syncDot").className="dot err";return false;}
- if(incrementalCloudReady){queueOperation(action,item,baseVersion);if(navigator.onLine!==false)flushPendingOps();return true;}
+ if(incrementalCloudReady){queueOperation(action,item,baseVersion);if(navigator.onLine!==false)flushPendingOps();else{$("syncText").textContent="目前離線；變動已保留在本機，網路恢復後會自動補送。";$("syncDot").className="dot";}return true;}
  if(cloudSyncVersion>=2){
   if(action==="delete")return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
   return sendCloudPayload({action:"upsert",item},"已送出單筆新增／更新要求");
@@ -719,22 +719,22 @@ async function pollCloudChanges(){
  pollInFlight=true;
  let more=false;
  try{
-  const p=await loadCloudChanges();let changed=false;
+  const p=await loadCloudChanges();let changed=false,settled=false;
   for(const e of p.changes){
    const own=pendingOps.find(o=>o.opId===e.opId);
-   if(own){acknowledgeOperation(own,e);changed=true;continue;}
+   if(own){acknowledgeOperation(own,e);changed=true;settled=true;continue;}
    if(pendingOps.some(o=>o.id===e.id&&!o.blocked)){await handleSyncConflict(e.id,e);changed=true;}
    else{applyRemoteEntry(e);changed=true;}
   }
   for(const e of p.results){
-   if(e.status==="conflict"&&pendingOps.some(o=>o.opId===e.opId)){await handleSyncConflict(e.id,e);changed=true;}
-   else if(e.status==="ok"){const own=pendingOps.find(o=>o.opId===e.opId);if(own){acknowledgeOperation(own,e);changed=true;}}
+   if(e.status==="conflict"&&pendingOps.some(o=>o.opId===e.opId)){await handleSyncConflict(e.id,e);changed=true;settled=true;}
+   else if(e.status==="ok"){const own=pendingOps.find(o=>o.opId===e.opId);if(own){acknowledgeOperation(own,e);changed=true;settled=true;}}
   }
   syncCursor=Math.max(syncCursor,Number(p.cursor||syncCursor));
   syncRevision=Math.max(syncRevision,Number(p.revision||0));saveSyncRevision();
   more=Boolean(p.hasMore);
   if(changed){safeSet("ledger_items",JSON.stringify(items));render();}
-  if(pendingOps.some(o=>!o.blocked))flushPendingOps();
+  if(pendingOps.some(o=>!o.blocked)&&settled)window.setTimeout(flushPendingOps,300);
   else if(p.changes.length){$("syncText").textContent="已取得其他裝置的 "+p.changes.length+" 筆更新。";$("syncDot").className="dot ok";}
   else if(!pendingOps.length){$("syncText").textContent="雲端資料已是最新。";$("syncDot").className="dot ok";}
  }catch(err){
