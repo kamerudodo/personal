@@ -784,7 +784,7 @@ async function restoreCloudFromSheets(){
   safeSet("ledger_items",JSON.stringify(items));cloudReady=true;render();
   $("syncText").textContent="已從雲端載入 "+cloudItems.length+" 筆紀錄。"+(incrementalCloudReady?" 增量同步、批次補送及版本衝突保護已啟用。":" 目前使用相容同步；請更新 Apps Script 以啟用新同步方式。");
   $("syncDot").className="dot ok";
-  if(incrementalCloudReady){startCloudPolling();if(pendingOps.some(o=>!o.blocked))flushPendingOps();}
+  if(incrementalCloudReady){startCloudPolling();pollCloudChanges().then(()=>{if(pendingOps.some(o=>!o.blocked))flushPendingOps();});}
   return true;
  }catch(error){
   if(safeGet("ledger_has_cloud_snapshot","")==="1"){
