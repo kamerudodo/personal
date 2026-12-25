@@ -296,6 +296,28 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 .transaction-table .record-delete{width:28px;height:30px;border:0;background:transparent;color:#BD8B8B;font-size:23px;line-height:1;cursor:pointer;padding:0}
 .transaction-table .record-delete:hover{color:var(--red)}
 @media(max-width:480px){.transaction-table{min-width:360px}.transaction-table th,.transaction-table td{padding:12px 7px;font-size:13px}.transaction-table .delete-column,.transaction-table .delete-cell{width:28px;padding-left:2px;padding-right:2px}}
+
+/* iOS Safari: keep the native date value immediately after the fixed label. */
+#entryForm .prefix-control input[type="date"]{
+ text-align:left!important;
+ direction:ltr;
+}
+#entryForm .prefix-control input[type="date"]::-webkit-date-and-time-value{
+ display:flex;
+ align-items:center;
+ justify-content:flex-start;
+ width:100%;
+ min-height:1.4em;
+ text-align:left!important;
+ margin:0;
+}
+#entryForm .prefix-control input[type="date"]::-webkit-datetime-edit{
+ text-align:left!important;
+ padding:0!important;
+}
+#entryForm .prefix-control input[type="date"]::-webkit-calendar-picker-indicator{
+ margin-left:auto;
+}
 </style>
 </head>
 <body>
