@@ -402,7 +402,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 </div>
 <div class="bottom" id="analysis">
  <section class="panel" id="backupPanel"><h3>資料與備份</h3>
-  <p class="note">記帳資料可同步至 Google Sheets，也可以從雲端還原或下載備份。</p>
+  <p class="note">記帳資料可同步至 Google Sheets，也可以從雲端還原或下載備份。「同步雲端」會以這台裝置的完整紀錄整理雲端，執行前請先確認已載入最新資料。</p>
   <div class="status" style="margin:12px 0"><span class="dot" id="backupDot"></span><span id="backupText">Google Sheets 尚未連線</span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="syncCloudBtn">同步雲端</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
  </section>
@@ -457,6 +457,8 @@ let cfg=readJSON("ledger_cfg",{url:"",key:""});
 if(!cfg||typeof cfg!=="object")cfg={url:"",key:""};
 // When cloud backup is configured, block edits until the cloud data has been loaded.
 let cloudReady=!(cfg.url&&cfg.key);
+// Enabled automatically when the deployed Apps Script advertises incremental-sync support.
+let incrementalCloudReady=false;
 
 function localDateString(d){
  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
@@ -574,12 +576,16 @@ async function sendCloudPayload(payload,successMessage){
  }
 }
 
-// Routine changes send only the affected record (or its ID for deletion).
+// Routine changes send only the affected record once the new Apps Script is deployed.
+// Until then, preserve compatibility by sending the full list to the legacy endpoint.
 async function sync(action,item){
- if(action==="delete"){
-  return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
+ if(incrementalCloudReady){
+  if(action==="delete"){
+   return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
+  }
+  return sendCloudPayload({action:"upsert",item},"已送出單筆新增／更新要求");
  }
- return sendCloudPayload({action:"upsert",item},"已送出單筆新增／更新要求");
+ return sendCloudPayload({action:"replace",items},"舊版雲端服務相容同步（"+items.length+" 筆）");
 }
 
 // This manual action intentionally sends the full local list to reorganize
@@ -629,6 +635,7 @@ function loadCloudItems(){
     reject(new Error(payload&&payload.error?payload.error:"雲端回傳資料格式不正確。"));
     return;
    }
+   incrementalCloudReady=Number(payload.syncVersion||0)>=2;
    resolve(payload.items);
   };
   script.onerror=()=>{
@@ -684,7 +691,7 @@ async function restoreCloudFromSheets(){
   cloudReady=true;
   render();
 
-  $("syncText").textContent="已從雲端還原 "+items.length+" 筆紀錄；網站清單已與 Google Sheets 一致。";
+  $("syncText").textContent="已從雲端還原 "+items.length+" 筆紀錄；網站清單已與 Google Sheets 一致。"+(incrementalCloudReady?" 增量同步已啟用。":" 目前使用相容同步；更新 Apps Script 後即可啟用單筆同步。");
   $("syncDot").className="dot ok";
   return true;
  }catch(error){
