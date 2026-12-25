@@ -559,14 +559,14 @@ $("exportBtn").onclick=async()=>{
 
    const years=Array.from(groups.keys()).sort((a,b)=>a.localeCompare(b));
    years.forEach(year=>{
-    const yearRow=ws.addRow([year+"年"]);
-    ws.mergeCells(yearRow.number,1,yearRow.number,6);
+    // Use six real cells with explicit fills for better LibreOffice compatibility.
+    const yearRow=ws.addRow([year+"年","","","","",""]);
     yearRow.height=30;
     for(let col=1;col<=6;col++){
-     const cell=yearRow.getCell(col);
-     cell.fill=yearFill;
+     const cell=ws.getCell(yearRow.number,col);
+     cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF2CC"},bgColor:{argb:"FFFFF2CC"}};
      cell.font={bold:true,size:12};
-     cell.alignment={vertical:"middle",horizontal:"left"};
+     cell.alignment={vertical:"middle",horizontal:col===1?"left":"center"};
     }
 
     groups.get(year).forEach(x=>{
@@ -582,14 +582,13 @@ $("exportBtn").onclick=async()=>{
    });
 
    if(undated.length){
-    const yearRow=ws.addRow(["未指定年份"]);
-    ws.mergeCells(yearRow.number,1,yearRow.number,6);
+    const yearRow=ws.addRow(["未指定年份","","","","",""]);
     yearRow.height=30;
     for(let col=1;col<=6;col++){
-     const cell=yearRow.getCell(col);
-     cell.fill=yearFill;
+     const cell=ws.getCell(yearRow.number,col);
+     cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF2CC"},bgColor:{argb:"FFFFF2CC"}};
      cell.font={bold:true,size:12};
-     cell.alignment={vertical:"middle",horizontal:"left"};
+     cell.alignment={vertical:"middle",horizontal:col===1?"left":"center"};
     }
     undated.forEach(x=>{
      ws.addRow({
