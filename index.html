@@ -251,6 +251,18 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  .ledger-heading{margin:24px 2px 14px}
  .ledger-heading h1{font-size:27px}
 }
+/* Restore the classic transaction table layout requested by the user. */
+.record-list-toolbar{margin:0 0 6px}
+.record-list-toolbar h4{font-size:15px;font-weight:700;color:var(--ink)}
+.transaction-tablewrap{overflow-x:auto}
+.transaction-table{width:100%;border-collapse:collapse;min-width:540px}
+.transaction-table th{padding:12px 10px;text-align:left;color:var(--muted);font-size:13px;font-weight:650;border-bottom:1px solid var(--line)}
+.transaction-table td{padding:16px 10px;border-bottom:1px solid #f0f0eb;font-size:14px;vertical-align:middle}
+.transaction-table td:first-child b{font-size:15px;font-weight:700;color:var(--ink)}
+.transaction-table td .sub{display:inline-block;margin-top:3px;font-size:13px}
+.transaction-table .actions{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.transaction-table .actions button{font-size:14px;padding:2px 0}
+.transaction-table .tag{font-size:13px;padding:5px 11px}
 </style>
 </head>
 <body>
@@ -284,8 +296,8 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
   <div class="currency-total">台幣 <strong>NT$<span id="expenseTWDTotal">0</span></strong></div>
   <p>依幣別分開統計，不混合加總</p>
  </div>
- <div class="record-list-heading">交易紀錄 <span class="sub" id="recordCount"></span></div>
- <div class="expense-list" id="recordsBody"></div>
+ <div class="toolbar record-list-toolbar"><h4 style="margin:0">交易紀錄 <span class="sub" id="recordCount"></span></h4></div>
+ <div class="tablewrap transaction-tablewrap"><table class="transaction-table"><thead><tr><th>日期／項目</th><th>分類</th><th>金額</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
  <div class="empty" id="emptyState">目前還沒有紀錄，新增第一筆記帳吧。</div>
 </section>
 </div>
@@ -422,13 +434,12 @@ function render(){
   const name=x.item||x.memo||"未命名項目";
   const amount=(x.type==="income"?"+":"−")+fmt(x.amount,x.currency);
   const tone=x.type==="income"?"income":"expense";
-  return `<div class="expense-record">
-   <button class="expense-record-main" type="button" onclick="editItem('${esc(x.id)}')" aria-label="編輯 ${esc(name)}，${esc(x.date||"")}">
-    <span class="expense-record-desc">${esc(x.date||"")} · ${esc(name)}</span>
-    <span class="expense-record-amount ${tone}">${amount}</span>
-   </button>
-   <button class="record-delete" type="button" onclick="deleteItem('${esc(x.id)}')" aria-label="刪除 ${esc(name)}" title="刪除">×</button>
-  </div>`;
+  return `<tr>
+   <td><b>${esc(name)}</b><br><span class="sub">${esc(x.date||"")}</span></td>
+   <td><span class="tag">${esc(x.category||"")}</span></td>
+   <td class="${tone}">${amount}</td>
+   <td><div class="actions"><button type="button" onclick="editItem(&quot;${esc(x.id)}&quot;)">編輯</button><button type="button" class="danger" onclick="deleteItem(&quot;${esc(x.id)}&quot;)">刪除</button></div></td>
+  </tr>`;
  }).join("");
 
  $("backupText").textContent=cfg.url
