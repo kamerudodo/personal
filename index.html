@@ -278,6 +278,11 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 .spending-summary{border-color:var(--line)}
 .transaction-table th,.transaction-table td{border-color:var(--line)}
 .expense-record{border-color:var(--line)}
+
+/* Keep the entry form and currency converter stacked in the left column. */
+.entry-column{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
+.entry-column>.panel{min-width:0}
+@media(max-width:800px){.entry-column{gap:14px}}
 </style>
 </head>
 <body>
@@ -288,6 +293,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
  <h1>記帳工具</h1>
 </section>
 <div class="layout">
+<div class="entry-column">
 <section class="panel" id="entry">
  <h3 id="entryTitle">新增花費</h3>
  <form id="entryForm">
@@ -310,6 +316,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   </div>
   <div class="converter-result"><span>輸入金額後換算台幣</span><strong id="conversionResult"></strong></div>
  </section>
+</div>
 <section class="panel" id="records">
  <div class="toolbar"><h3 style="margin:0">花費統計</h3><div class="filters">
   <input type="month" id="filterMonth" aria-label="月份篩選"><select id="filterType"><option value="">全部類型</option><option value="expense">支出</option><option value="income">收入</option></select>
