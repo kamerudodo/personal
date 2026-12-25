@@ -289,7 +289,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 </section>
 <div class="layout">
 <section class="panel" id="entry">
- <h3 id="entryTitle">新增一筆花費</h3>
+ <h3 id="entryTitle">新增花費</h3>
  <form id="entryForm">
   <div class="toggle type-switch" role="group" aria-label="收支類型"><button type="button" class="selected" data-type="expense" aria-pressed="true">支出</button><button type="button" data-type="income" aria-pressed="false">收入</button></div>
   <label class="field-label"><span class="sr-only">項目</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">項目 |</span><input id="itemName" maxlength="80" placeholder="" aria-label="項目" required></span></label>
@@ -302,6 +302,14 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   <div class="status"><span class="dot" id="syncDot"></span><span id="syncText">資料儲存在此瀏覽器；尚未設定 Google Sheets 備份。</span></div>
  </form>
 </section>
+<section class="panel" id="currencyConverter">
+  <h3>日圓匯率換算</h3>
+  <div class="converter-fields">
+   <input id="jpyAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="輸入日圓金額" aria-label="輸入日圓金額">
+   <input id="exchangeRate" type="number" min="0.0001" step="0.0001" inputmode="decimal" value="0.22" aria-label="日圓兌台幣匯率">
+  </div>
+  <div class="converter-result"><span>輸入金額後換算台幣</span><strong id="conversionResult"></strong></div>
+ </section>
 <section class="panel" id="records">
  <div class="toolbar"><h3 style="margin:0">花費統計</h3><div class="filters">
   <input type="month" id="filterMonth" aria-label="月份篩選"><select id="filterType"><option value="">全部類型</option><option value="expense">支出</option><option value="income">收入</option></select>
@@ -322,15 +330,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   <div class="status" style="margin:12px 0"><span class="dot" id="backupDot"></span><span id="backupText">Google Sheets 尚未連線</span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
  </section>
- <section class="panel" id="currencyConverter">
-  <h3>日圓匯率換算</h3>
-  <div class="converter-fields">
-   <input id="jpyAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="輸入日圓金額" aria-label="輸入日圓金額">
-   <input id="exchangeRate" type="number" min="0.0001" step="0.0001" inputmode="decimal" value="0.22" aria-label="日圓兌台幣匯率">
-  </div>
-  <div class="converter-result"><span>輸入金額後換算台幣</span><strong id="conversionResult"></strong></div>
- </section>
-</div>
+ </div>
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
 </div>
 <div class="modal" id="settingsModal"><div class="modalbox">
@@ -412,7 +412,7 @@ function setType(t){
  const previous=category.value;
  category.innerHTML=cats[type].map(x=>`<option value="${x}">${x}</option>`).join("");
  if(cats[type].includes(previous))category.value=previous;
- $("entryTitle").textContent=type==="income"?"新增一筆收入":"新增一筆花費";
+ $("entryTitle").textContent=type==="income"?"新增收入":"新增花費";
 }
 $("entryForm").addEventListener("click",e=>{
  const button=e.target.closest(".type-switch button");
