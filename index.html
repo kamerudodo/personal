@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#f7f7f3">
 <title>我的記帳本｜Personal Ledger</title>
 <style>
-:root{--bg:#f7f7f3;--paper:#fff;--ink:#252820;--muted:#777c70;--line:#e7e8df;--green:#557b5e;--green2:#e9f0e8;--red:#b65c51;--redbg:#f8ece9;--gold:#b18a4b;--shadow:0 10px 30px rgba(34,42,30,.06)}
+:root{--bg:#F0EFE9;--paper:#FCFAF6;--ink:#25363E;--muted:#78858A;--line:#E5E2D9;--green:#4D8990;--green2:#E2EEEB;--red:#B86F69;--redbg:#F6EAE7;--gold:#B79B69;--shadow:0 8px 24px rgba(37,54,62,.045)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 a{color:inherit}.wrap{max-width:1100px;margin:auto;padding:28px 22px 60px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
@@ -263,6 +263,21 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 .transaction-table .actions{display:flex;align-items:center;gap:12px;white-space:nowrap}
 .transaction-table .actions button{font-size:14px;padding:2px 0}
 .transaction-table .tag{font-size:13px;padding:5px 11px}
+
+/* Warm neutral cards and teal accents inspired by the travel-journal reference. */
+body{background:var(--bg);color:var(--ink)}
+.card,.panel{background:var(--paper);border-color:var(--line);box-shadow:var(--shadow)}
+input,select,textarea{background:var(--paper);border-color:var(--line);color:var(--ink)}
+.ghost{background:var(--paper);border-color:var(--line);color:var(--ink)}
+.type-switch{background:#E9E8E1}
+.type-switch button{background:transparent}
+.type-switch button.selected{background:var(--ink);border-color:var(--ink);color:#FCFAF6}
+.primary{background:var(--green);color:#fff}
+.primary:hover{filter:brightness(.96)}
+.tag{background:#E8EEEA;color:#526F70}
+.spending-summary{border-color:var(--line)}
+.transaction-table th,.transaction-table td{border-color:var(--line)}
+.expense-record{border-color:var(--line)}
 </style>
 </head>
 <body>
