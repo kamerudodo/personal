@@ -498,7 +498,8 @@ $("saveSettings").onclick=async()=>{
  $("settingsMsg").textContent="設定已儲存，正在從雲端載入紀錄…";
  $("settingsModal").classList.remove("open");
  await restoreCloudFromSheets();
-}$("exportBtn").onclick=()=>{
+};
+$("exportBtn").onclick=()=>{
  if(!window.XLSX){
   alert("Excel 匯出元件尚未載入，請確認網路連線後重新整理頁面再試一次。");
   return;
