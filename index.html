@@ -450,7 +450,7 @@ function readJSON(key,fallback){
  catch(e){return fallback;}
 }
 
-let type="expense",editingId=null;
+let type="expense",editingId=null,editingVersion=0;
 let items=readJSON("ledger_items",[]);
 if(!Array.isArray(items))items=[];
 let cfg=readJSON("ledger_cfg",{url:"",key:""});
@@ -617,10 +617,6 @@ async function sync(action,item,baseVersion){
  if(!cfg.url)return false;
  if(!cloudReady){$("syncText").textContent="雲端資料尚未載入，暫停同步。";$("syncDot").className="dot err";return false;}
  if(incrementalCloudReady){queueOperation(action,item,baseVersion);if(navigator.onLine!==false)flushPendingOps();else{$("syncText").textContent="目前離線；變動已保留在本機，網路恢復後會自動補送。";$("syncDot").className="dot";}return true;}
- if(cloudSyncVersion>=2){
-  if(action==="delete")return sendCloudPayload({action:"delete",id:item&&item.id},"已送出單筆刪除要求");
-  return sendCloudPayload({action:"upsert",item},"已送出單筆新增／更新要求");
- }
  return sendCloudPayload({action:"replace",items},"舊版雲端服務相容同步（"+items.length+" 筆）");
 }
 
@@ -674,7 +670,7 @@ function loadCloudChanges(){
   script.onerror=()=>{clean();reject(new Error("無法讀取雲端變更"));};
   const sep=cfg.url.includes("?")?"&":"?";
   script.src=cfg.url+sep+"action=changes&key="+encodeURIComponent(cfg.key)+"&cursor="+encodeURIComponent(syncCursor)+
-   "&clientId="+encodeURIComponent(clientId)+"&pending="+encodeURIComponent(pendingOps.slice(0,25).map(o=>o.opId).join(","))+
+   "&clientId="+encodeURIComponent(clientId)+"&pending="+encodeURIComponent(pendingOps.filter(o=>!o.blocked).slice(0,25).map(o=>o.opId).join(","))+
    "&callback="+encodeURIComponent(cb)+"&_="+Date.now();
   document.head.appendChild(script);
  });
@@ -863,12 +859,13 @@ $("entryForm").addEventListener("submit",e=>{
   createdAt:wasEditing && originalItem && originalItem.createdAt
    ? originalItem.createdAt
    : Date.now(),
-  _version:wasEditing&&originalItem?Number(originalItem._version||0):0
+  _version:wasEditing?editingVersion:0
  };
 
  if(wasEditing)items=items.map(a=>a.id===editingId?x:a);
  else items.push(x);
  editingId=null;
+ editingVersion=0;
 
  // Make the new record visible even when the previous month/type filters differ.
  $("filterMonth").value=x.date.slice(0,7);
@@ -887,7 +884,7 @@ $("entryForm").addEventListener("submit",e=>{
  window.setTimeout(()=>$("saveFeedback").classList.remove("show"),4500);
 
  // Do not hold up the visible save confirmation while backup is attempted.
- sync("upsert",x,x._version);
+ sync("upsert",x,wasEditing?x._version:0);
 });
 
 window.editItem=id=>{
@@ -895,6 +892,7 @@ window.editItem=id=>{
  const x=items.find(a=>a.id===id);
  if(!x)return;
  editingId=id;
+ editingVersion=Number(x._version||0);
  setType(x.type);
  $("itemName").value=x.item||x.memo||"";
  $("amount").value=x.amount;
