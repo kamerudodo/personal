@@ -94,6 +94,44 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  grid-template-columns:minmax(0,1fr)!important;
 }
 
+
+/* Permanent inline prefixes stay visible while the user types. */
+#entryForm .prefix-control{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ width:100%;
+ height:46px;
+ box-sizing:border-box;
+ padding:0 12px;
+ border:1px solid var(--line);
+ border-radius:10px;
+ background:#fff;
+}
+#entryForm .prefix-control:focus-within{
+ border-color:#8ca68e;
+ box-shadow:0 0 0 3px #557b5e16;
+}
+#entryForm .prefix-text{
+ flex:0 0 auto;
+ color:var(--muted);
+ font-size:14px;
+ white-space:pre;
+}
+#entryForm .prefix-control input{
+ flex:1 1 auto;
+ min-width:0;
+ width:100%;
+ height:100%;
+ margin:0;
+ padding:0;
+ border:0!important;
+ border-radius:0;
+ outline:none;
+ box-shadow:none!important;
+ background:transparent;
+}
+
 /* Keep field names inside controls while retaining accessible labels. */
 #entryForm .sr-only{
  position:absolute!important;
@@ -133,8 +171,8 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  <h3 id="entryTitle">新增一筆花費</h3>
  <form id="entryForm">
   <div class="toggle type-switch" role="group" aria-label="收支類型"><button type="button" class="selected" data-type="expense" aria-pressed="true">支出</button><button type="button" data-type="income" aria-pressed="false">收入</button></div>
-  <label class="field-label"><span class="sr-only">項目</span><input id="itemName" maxlength="80" placeholder="項目" aria-label="項目" required></label>
-  <label class="field-label"><span class="sr-only">金額</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="金額" aria-label="金額" required></label>
+  <label class="field-label"><span class="sr-only">項目</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">項目 |</span><input id="itemName" maxlength="80" placeholder="" aria-label="項目" required></span></label>
+  <label class="field-label"><span class="sr-only">金額</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">金額 |</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="" aria-label="金額" required></span></label>
   <label class="field-label"><span class="sr-only">幣別</span><select id="currency" aria-label="幣別"><option value="TWD">幣別｜TWD 台幣</option><option value="JPY">幣別｜JPY 日圓（¥）</option></select></label>
   <label class="field-label"><span class="sr-only">日期</span><span class="date-control"><span class="date-caption" aria-hidden="true">日期</span><input id="date" type="date" aria-label="日期" required></span></label>
   <label class="field-label"><span class="sr-only">種類</span><select id="category" aria-label="種類" required><option value="卡牌">種類｜卡牌</option><option value="門票">種類｜門票</option></select></label>
