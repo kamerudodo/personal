@@ -269,7 +269,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
   <label class="field-label"><span class="sr-only">金額</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">金額 |</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="" aria-label="金額" required></span></label>
   <label class="field-label"><span class="sr-only">幣別</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">幣別 |</span><select id="currency" aria-label="幣別"><option value="TWD">TWD 台幣</option><option value="JPY">JPY 日圓（¥）</option></select></span></label>
   <label class="field-label"><span class="sr-only">日期</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">日期 |</span><input id="date" type="date" aria-label="日期" required></span></label>
-  <label class="field-label"><span class="sr-only">種類</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">種類 |</span><select id="category" aria-label="種類" required><option value="卡牌">卡牌</option><option value="門票">門票</option></select></span></label>
+  <label class="field-label"><span class="sr-only">種類</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">種類 |</span><select id="category" aria-label="種類" required><option value="餐飲">餐飲</option><option value="住宿">住宿</option><option value="機票">機票</option><option value="娛樂">娛樂</option><option value="周邊">周邊</option><option value="卡牌">卡牌</option><option value="繳費">繳費</option><option value="門票">門票</option><option value="其他">其他</option></select></span></label>
   <button class="primary" type="submit" id="saveBtn">加入記帳</button>
   <div id="saveFeedback" class="save-feedback" role="status" aria-live="polite"></div>
   <div class="status"><span class="dot" id="syncDot"></span><span id="syncText">資料儲存在此瀏覽器；尚未設定 Google Sheets 備份。</span></div>
@@ -321,7 +321,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 const $=id=>document.getElementById(id);
 
 // Both income and expense use the two categories requested.
-const cats={expense:["卡牌","門票"],income:["卡牌","門票"]};
+const cats={expense:["餐飲","住宿","機票","娛樂","周邊","卡牌","繳費","門票","其他"],income:["餐飲","住宿","機票","娛樂","周邊","卡牌","繳費","門票","其他"]};
 
 // Some iPhone file-preview environments restrict localStorage. Catch that
 // condition so it cannot stop the rest of the page's JavaScript from running.
