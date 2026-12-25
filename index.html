@@ -318,6 +318,40 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 #entryForm .prefix-control input[type="date"]::-webkit-calendar-picker-indicator{
  margin-left:auto;
 }
+/* iPhone Safari: vertically center the native date value beside its fixed label. */
+#entryForm .prefix-control input[type="date"]{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ text-align:left!important;
+ line-height:normal!important;
+ height:100%!important;
+ min-height:0;
+ padding-top:0!important;
+ padding-bottom:0!important;
+}
+#entryForm .prefix-control input[type="date"]::-webkit-date-and-time-value{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ width:100%;
+ min-height:0!important;
+ height:100%;
+ margin:0!important;
+ padding:0!important;
+ line-height:normal!important;
+ text-align:left!important;
+}
+#entryForm .prefix-control input[type="date"]::-webkit-datetime-edit{
+ display:flex;
+ align-items:center;
+ padding:0!important;
+ line-height:normal!important;
+ text-align:left!important;
+}
+#entryForm .prefix-control input[type="date"]::-webkit-calendar-picker-indicator{
+ margin-left:auto;
+}
 </style>
 </head>
 <body>
