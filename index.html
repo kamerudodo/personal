@@ -203,6 +203,33 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  -webkit-appearance:none;
  appearance:none;
 }
+
+/* Currency summary and compact transaction list. */
+.spending-summary{padding:8px 4px 18px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.currency-total{font-size:21px;font-weight:700;line-height:1.55;color:#26363b;margin:2px 0}
+.currency-total strong{font-weight:750}
+.spending-summary p{margin:12px 0 0;color:var(--muted);font-size:13px}
+.record-list-heading{font-size:14px;font-weight:700;margin:0 0 4px;color:var(--ink)}
+.expense-list{display:flex;flex-direction:column}
+.expense-record{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-width:0}
+.expense-record-main{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:1;min-width:0;width:100%;padding:15px 0;background:transparent;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.expense-record-desc{font-size:14px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+.expense-record-amount{font-size:14px;white-space:nowrap;text-align:right;font-weight:500}
+.expense-record-amount.income{color:var(--green)}
+.expense-record-amount.expense{color:var(--red)}
+.record-delete{flex:0 0 28px;width:28px;height:32px;border:0;background:transparent;color:#bd8b8b;font-size:23px;line-height:1;cursor:pointer;padding:0}
+.record-delete:hover{color:var(--red)}
+/* Bottom panels mirror the exact columns of the entry and record panels above. */
+.bottom{grid-template-columns:1.02fr 1.35fr;align-items:start}
+.converter-fields{display:grid;gap:12px;margin-top:18px}
+.converter-fields input{height:52px;padding:12px 16px;font-size:18px}
+.converter-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-top:18px;color:var(--muted);font-size:14px}
+.converter-result strong{color:var(--ink);font-size:20px}
+@media(max-width:800px){
+ .bottom{grid-template-columns:minmax(0,1fr)}
+ .currency-total{font-size:20px}
+ .expense-record-main{gap:8px}
+}
 </style>
 </head>
 <body>
@@ -211,11 +238,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  <div class="brand"><h1>記帳工具</h1></div>
 </header>
 <section class="hero" id="overview"><div><div class="eyebrow">YOUR MONEY, CLEARLY</div><h2>每一筆，都好好記下。</h2><p>簡單記帳，掌握日常收支。</p></div><div class="month" id="monthLabel"></div></section>
-<section class="cards">
- <div class="card"><div class="label">本月收入</div><div class="amount income" id="incomeTotal">NT$ 0</div></div>
- <div class="card"><div class="label">本月支出</div><div class="amount expense" id="expenseTotal">NT$ 0</div></div>
- <div class="card"><div class="label">本月結餘</div><div class="amount balance" id="balanceTotal">NT$ 0</div></div>
-</section>
+
 <div class="layout">
 <section class="panel" id="entry">
  <h3 id="entryTitle">新增一筆花費</h3>
@@ -232,18 +255,32 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  </form>
 </section>
 <section class="panel" id="records">
- <div class="toolbar"><h3 style="margin:0">交易紀錄 <span class="sub" id="recordCount"></span></h3><div class="filters">
+ <div class="toolbar"><h3 style="margin:0">花費統計</h3><div class="filters">
   <input type="month" id="filterMonth" aria-label="月份篩選"><select id="filterType"><option value="">全部類型</option><option value="expense">支出</option><option value="income">收入</option></select>
  </div></div>
- <div class="tablewrap"><table><thead><tr><th>日期／項目</th><th>分類</th><th>金額</th><th>操作</th></tr></thead><tbody id="recordsBody"></tbody></table></div>
+ <div class="spending-summary">
+  <div class="currency-total">日圓 <strong>¥<span id="expenseJPYTotal">0</span></strong></div>
+  <div class="currency-total">台幣 <strong>NT$<span id="expenseTWDTotal">0</span></strong></div>
+  <p>依幣別分開統計，不混合加總</p>
+ </div>
+ <div class="record-list-heading">交易紀錄 <span class="sub" id="recordCount"></span></div>
+ <div class="expense-list" id="recordsBody"></div>
  <div class="empty" id="emptyState">目前還沒有紀錄，新增第一筆記帳吧。</div>
 </section>
 </div>
 <div class="bottom" id="analysis">
- <section class="panel"><h3>資料與備份</h3>
-  <p class="note">目前第一版會先將資料保存在此瀏覽器。設定 Google Apps Script 後，可在每次新增、修改或刪除時同步到你的 Google 試算表。</p>
+ <section class="panel" id="backupPanel"><h3>資料與備份</h3>
+  <p class="note">記帳資料可同步至 Google Sheets，也可以從雲端還原或下載備份。</p>
   <div class="status" style="margin:12px 0"><span class="dot" id="backupDot"></span><span id="backupText">Google Sheets 尚未連線</span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
+ </section>
+ <section class="panel" id="currencyConverter">
+  <h3>日圓匯率換算</h3>
+  <div class="converter-fields">
+   <input id="jpyAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="輸入日圓金額" aria-label="輸入日圓金額">
+   <input id="exchangeRate" type="number" min="0.0001" step="0.0001" inputmode="decimal" value="0.22" aria-label="日圓兌台幣匯率">
+  </div>
+  <div class="converter-result"><span>輸入金額後換算台幣</span><strong id="conversionResult"></strong></div>
  </section>
 </div>
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
@@ -305,6 +342,7 @@ function localMonthString(d){return localDateString(d).slice(0,7);}
 
 const today=new Date();
 $("date").value=localDateString(today);
+$("exchangeRate").value=safeGet("ledger_rate","0.22");
 $("filterMonth").value=localMonthString(today);
 $("monthLabel").textContent=today.getFullYear()+" 年 "+(today.getMonth()+1)+" 月";
 
@@ -336,47 +374,48 @@ $("entryForm").addEventListener("click",e=>{
 });
 setType(type);
 
-function monthItems(){
- const m=localMonthString(today);
- return items.filter(x=>String(x.date||"").startsWith(m));
-}
-function toTwd(x){
- return x.currency==="JPY"?Number(x.amount)*(Number(safeGet("ledger_rate","0.22"))):Number(x.amount);
-}
 function render(){
- const mi=monthItems();
- const inc=mi.filter(x=>x.type==="income").reduce((s,x)=>s+toTwd(x),0);
- const exp=mi.filter(x=>x.type==="expense").reduce((s,x)=>s+toTwd(x),0);
- $("incomeTotal").textContent=fmt(inc,"TWD");
- $("expenseTotal").textContent=fmt(exp,"TWD");
- $("balanceTotal").textContent=fmt(inc-exp,"TWD");
+ const selectedMonth=$("filterMonth").value;
+ const selectedType=$("filterType").value;
 
- const m=$("filterMonth").value,t=$("filterType").value;
- const filtered=items.filter(x=>(!m||String(x.date||"").startsWith(m))&&(!t||x.type===t))
-  .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.createdAt||0)-Number(a.createdAt||0));
+ // Spending totals are intentionally separated by currency and never converted or combined.
+ const monthExpenses=items.filter(x=>
+  x.type==="expense"&&(!selectedMonth||String(x.date||"").startsWith(selectedMonth))
+ );
+ const jpyTotal=monthExpenses.filter(x=>x.currency==="JPY").reduce((sum,x)=>sum+Number(x.amount||0),0);
+ const twdTotal=monthExpenses.filter(x=>x.currency!=="JPY").reduce((sum,x)=>sum+Number(x.amount||0),0);
+ $("expenseJPYTotal").textContent=jpyTotal.toLocaleString("zh-TW",{maximumFractionDigits:0});
+ $("expenseTWDTotal").textContent=twdTotal.toLocaleString("zh-TW",{maximumFractionDigits:2});
+
+ const filtered=items.filter(x=>
+  (!selectedMonth||String(x.date||"").startsWith(selectedMonth))&&
+  (!selectedType||x.type===selectedType)
+ ).sort((a,b)=>
+  String(b.date||"").localeCompare(String(a.date||""))||
+  Number(b.createdAt||0)-Number(a.createdAt||0)
+ );
+
  $("recordCount").textContent="("+filtered.length+" 筆)";
  $("emptyState").style.display=filtered.length?"none":"block";
- $("recordsBody").innerHTML=filtered.map(x=>`<tr>
-  <td><b>${esc(x.item||x.memo||"未命名項目")}</b><br><span class="sub">${esc(x.date||"")}</span></td>
-  <td><span class="tag">${esc(x.category||"")}</span></td>
-  <td class="${x.type==="income"?"income":"expense"}">${x.type==="income"?"+":"−"}${fmt(x.amount,x.currency)}</td>
-  <td><div class="actions"><button onclick="editItem('${esc(x.id)}')">編輯</button><button class="danger" onclick="deleteItem('${esc(x.id)}')">刪除</button></div></td>
- </tr>`).join("");
-
- const sums={};
- mi.filter(x=>x.type==="expense").forEach(x=>sums[x.category]=(sums[x.category]||0)+toTwd(x));
- const arr=Object.entries(sums).sort((a,b)=>b[1]-a[1]);
- const categoryChart=$("categoryChart");
- if(categoryChart)categoryChart.innerHTML=arr.length
-  ?arr.map(([k,v])=>`<div class="barrow"><span>${esc(k)}</span><div class="bar"><i style="width:${Math.max(3,v/arr[0][1]*100)}%"></i></div><b>${fmt(v,"TWD")}</b></div>`).join("")
-  :"新增支出後，這裡會顯示分類分布。";
+ $("recordsBody").innerHTML=filtered.map(x=>{
+  const name=x.item||x.memo||"未命名項目";
+  const amount=(x.type==="income"?"+":"−")+fmt(x.amount,x.currency);
+  const tone=x.type==="income"?"income":"expense";
+  return `<div class="expense-record">
+   <button class="expense-record-main" type="button" onclick="editItem('${esc(x.id)}')" aria-label="編輯 ${esc(name)}，${esc(x.date||"")}">
+    <span class="expense-record-desc">${esc(x.date||"")} · ${esc(name)}</span>
+    <span class="expense-record-amount ${tone}">${amount}</span>
+   </button>
+   <button class="record-delete" type="button" onclick="deleteItem('${esc(x.id)}')" aria-label="刪除 ${esc(name)}" title="刪除">×</button>
+  </div>`;
+ }).join("");
 
  $("backupText").textContent=cfg.url
   ?"Google Sheets 已設定；新增／修改／刪除時會嘗試同步。"
   :"Google Sheets 尚未連線";
  $("backupDot").className="dot "+(cfg.url?"ok":"");
  if(!storageAvailable){
-  $("syncText").textContent="目前預覽環境不允許永久保存；請用 Safari 開啟已部署的網站網址。";
+  $("syncText").textContent="目前瀏覽器不允許永久保存；請用 Safari 或 Chrome 開啟正式網站。";
   $("syncDot").className="dot err";
  }
 }
@@ -494,6 +533,32 @@ async function restoreCloudFromSheets(){
   return false;
  }
 }
+
+function updateCurrencyConversion(){
+ const amountText=$("jpyAmount").value;
+ const amount=Number(amountText);
+ const rate=Number($("exchangeRate").value);
+ if(amountText===""||!Number.isFinite(amount)||amount<0||!Number.isFinite(rate)||rate<=0){
+  $("conversionResult").textContent="";
+  return;
+ }
+ $("conversionResult").textContent="NT$ "+(amount*rate).toLocaleString("zh-TW",{maximumFractionDigits:2});
+}
+$("jpyAmount").addEventListener("input",updateCurrencyConversion);
+$("exchangeRate").addEventListener("input",()=>{
+ const rate=Number($("exchangeRate").value);
+ if(Number.isFinite(rate)&&rate>0)safeSet("ledger_rate",String(rate));
+ updateCurrencyConversion();
+});
+$("exchangeRate").addEventListener("change",()=>{
+ const rate=Number($("exchangeRate").value);
+ if(!Number.isFinite(rate)||rate<=0){
+  $("exchangeRate").value=safeGet("ledger_rate","0.22");
+ }else{
+  safeSet("ledger_rate",String(rate));
+ }
+ updateCurrencyConversion();
+});
 
 function makeId(){
  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
@@ -737,6 +802,7 @@ function download(name,data,mime){
  setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
 render();
+updateCurrencyConversion();
 if(cfg.url&&cfg.key)restoreCloudFromSheets();
 
 </script>
