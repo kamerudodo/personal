@@ -359,32 +359,20 @@ async function restoreCloudFromSheets(){
  render();
  try{
   const cloudItems=await loadCloudItems();
-  const localItems=Array.isArray(items)?items.slice():[];
-  const cloudIds=new Set(cloudItems.map(x=>String(x.id)));
-  const merged=new Map();
 
-  // Cloud records are authoritative for matching IDs. Keep local-only records
-  // so unsynced entries from this browser are not discarded.
-  cloudItems.forEach(x=>merged.set(String(x.id),x));
-  localItems.forEach(x=>{
-   const id=String(x.id||"");
-   if(id&&!merged.has(id))merged.set(id,x);
-  });
-
-  const localOnly=localItems.filter(x=>x&&x.id&&!cloudIds.has(String(x.id)));
-  items=Array.from(merged.values());
+  // The cloud is the source of truth for a manual restore.
+  // A record deleted directly in Google Sheets must disappear locally too.
+  // Do not merge local-only records back into the restored list.
+  items=cloudItems.map(x=>({
+   ...x,
+   createdAt:cloudTimestamp(x.createdAt,x.date)
+  }));
   safeSet("ledger_items",JSON.stringify(items));
   cloudReady=true;
   render();
 
-  $("syncText").textContent="雲端載入完成，共 "+cloudItems.length+" 筆；目前合併後 "+items.length+" 筆紀錄。";
+  $("syncText").textContent="已從雲端還原 "+items.length+" 筆紀錄；網站清單已與 Google Sheets 一致。";
   $("syncDot").className="dot ok";
-
-  // If this browser had local-only records, send the merged list back so the
-  // cloud backup also contains those records.
-  if(localOnly.length){
-   await sync("restore",null);
-  }
   return true;
  }catch(error){
   cloudReady=false;
