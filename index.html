@@ -146,13 +146,24 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 }
 #entryForm .field-label{display:block;width:100%;margin:0;}
 
-#entryForm .date-control{position:relative;display:block;width:100%;}
-#entryForm .date-caption{
- position:absolute;left:12px;top:50%;transform:translateY(-50%);
- z-index:1;pointer-events:none;color:var(--muted);font-size:14px;
- background:#fff;padding:0 3px;
+/* Keep all entry control text and fixed prefixes at the item-field size. */
+#entryForm .prefix-text,
+#entryForm .prefix-control input,
+#entryForm select{
+ font-size:14px!important;
 }
-#entryForm #date{padding-left:54px;}
+#entryForm .prefix-control input[type="date"]{
+ flex:1 1 auto;
+ min-width:0;
+ width:100%;
+ padding:0;
+ color:var(--ink);
+ font:inherit;
+}
+#entryForm select{
+ height:46px;
+ padding:0 12px;
+}
 </style>
 </head>
 <body>
@@ -174,7 +185,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
   <label class="field-label"><span class="sr-only">項目</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">項目 |</span><input id="itemName" maxlength="80" placeholder="" aria-label="項目" required></span></label>
   <label class="field-label"><span class="sr-only">金額</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">金額 |</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="" aria-label="金額" required></span></label>
   <label class="field-label"><span class="sr-only">幣別</span><select id="currency" aria-label="幣別"><option value="TWD">幣別｜TWD 台幣</option><option value="JPY">幣別｜JPY 日圓（¥）</option></select></label>
-  <label class="field-label"><span class="sr-only">日期</span><span class="date-control"><span class="date-caption" aria-hidden="true">日期</span><input id="date" type="date" aria-label="日期" required></span></label>
+  <label class="field-label"><span class="sr-only">日期</span><span class="prefix-control"><span class="prefix-text" aria-hidden="true">日期 |</span><input id="date" type="date" aria-label="日期" required></span></label>
   <label class="field-label"><span class="sr-only">種類</span><select id="category" aria-label="種類" required><option value="卡牌">種類｜卡牌</option><option value="門票">種類｜門票</option></select></label>
   <button class="primary" type="submit" id="saveBtn">加入記帳</button>
   <div id="saveFeedback" class="save-feedback" role="status" aria-live="polite"></div>
