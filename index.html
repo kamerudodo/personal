@@ -460,6 +460,7 @@ let cloudReady=!(cfg.url&&cfg.key);
 let cloudSyncVersion=Number(safeGet("ledger_sync_version","0"))||0;
 let incrementalCloudReady=cloudSyncVersion>=3;
 let syncRevision=Number(safeGet("ledger_sync_revision","0"))||0;
+let syncCursor=Number(safeGet("ledger_sync_cursor","1"))||1;
 let clientId=safeGet("ledger_client_id","");
 if(!clientId){clientId=makeId();safeSet("ledger_client_id",clientId);}
 let pendingOps=readJSON("ledger_pending_ops",[]);
@@ -584,7 +585,7 @@ async function sendCloudPayload(payload,successMessage){
 }
 
 function savePendingOps(){safeSet("ledger_pending_ops",JSON.stringify(pendingOps));}
-function saveSyncRevision(){safeSet("ledger_sync_revision",String(syncRevision));}
+function saveSyncRevision(){safeSet("ledger_sync_revision",String(syncRevision));safeSet("ledger_sync_cursor",String(syncCursor));}
 function stripLocalVersion(item){const x={...item};delete x._version;return x;}
 function expectedVersion(id,fallback){
  const same=pendingOps.filter(o=>o.id===id&&!o.blocked);
@@ -649,7 +650,7 @@ function loadCloudItems(){
    cloudSyncVersion=Number(payload.syncVersion||0);
    incrementalCloudReady=cloudSyncVersion>=3;
    safeSet("ledger_sync_version",String(cloudSyncVersion));
-   resolve({items:payload.items,revision:Number(payload.revision||0)});
+   resolve({items:payload.items,revision:Number(payload.revision||0),cursor:Number(payload.cursor||1)});
   };
   script.onerror=()=>{
    cleanup();
@@ -672,8 +673,8 @@ function loadCloudChanges(){
   window[cb]=p=>{clean();if(!p||p.success!==true||!Array.isArray(p.changes)||!Array.isArray(p.results)){reject(new Error(p&&p.error||"雲端變更格式錯誤"));return;}resolve(p);};
   script.onerror=()=>{clean();reject(new Error("無法讀取雲端變更"));};
   const sep=cfg.url.includes("?")?"&":"?";
-  script.src=cfg.url+sep+"action=changes&key="+encodeURIComponent(cfg.key)+"&since="+encodeURIComponent(syncRevision)+
-   "&clientId="+encodeURIComponent(clientId)+"&pending="+encodeURIComponent(pendingOps.map(o=>o.opId).join(","))+
+  script.src=cfg.url+sep+"action=changes&key="+encodeURIComponent(cfg.key)+"&cursor="+encodeURIComponent(syncCursor)+
+   "&clientId="+encodeURIComponent(clientId)+"&pending="+encodeURIComponent(pendingOps.slice(0,25).map(o=>o.opId).join(","))+
    "&callback="+encodeURIComponent(cb)+"&_="+Date.now();
   document.head.appendChild(script);
  });
@@ -691,14 +692,23 @@ async function handleSyncConflict(id,e){
  if(resolvingConflicts.has(id)||!pendingOps.some(o=>o.id===id))return;
  resolvingConflicts.add(id);
  try{
+  const related=pendingOps.filter(o=>o.id===id);
+  const intent=related[related.length-1].action;
   const local=items.find(x=>x.id===id)||null,version=Number(e.version||0);
-  const deleted=e.action==="delete"||(!e.item&&version>0);
-  const keep=confirm("這筆紀錄已在另一台裝置更新或刪除。\n\n確定：保留本機版本並重新提交。\n取消：採用雲端版本，放棄本機變動。");
+  const deleted=Boolean(e.deleted)||(e.status==="conflict"&&!e.item&&version>0);
+  const keep=confirm("這筆紀錄已在另一台裝置更新或刪除。\n\n確定：保留本機版本與操作意圖。\n取消：採用雲端版本，放棄本機變動。");
   pendingOps=pendingOps.filter(o=>o.id!==id);
   if(keep){
-   if(deleted&&local){const restored={...local,id:makeId(),_version:0};items=items.map(x=>x.id===id?restored:x);pendingOps.push({opId:makeId(),action:"upsert",id:restored.id,baseVersion:0,item:stripLocalVersion(restored),blocked:false});}
-   else if(local){local._version=version;pendingOps.push({opId:makeId(),action:"upsert",id,baseVersion:version,item:stripLocalVersion(local),blocked:false});}
-   else if(!deleted)pendingOps.push({opId:makeId(),action:"delete",id,baseVersion:version,item:null,blocked:false});
+   if(intent==="delete"){
+    if(!deleted)pendingOps.push({opId:makeId(),action:"delete",id,baseVersion:version,item:null,blocked:false});
+   }else if(deleted&&local){
+    const restored={...local,id:makeId(),_version:0};
+    items=items.map(x=>x.id===id?restored:x);
+    pendingOps.push({opId:makeId(),action:"upsert",id:restored.id,baseVersion:0,item:stripLocalVersion(restored),blocked:false});
+   }else if(local){
+    local._version=version;
+    pendingOps.push({opId:makeId(),action:"upsert",id,baseVersion:version,item:stripLocalVersion(local),blocked:false});
+   }
   }else if(e.item&&!deleted)applyRemoteEntry({action:"upsert",id,item:e.item});
   else items=items.filter(x=>x.id!==id);
   savePendingOps();safeSet("ledger_items",JSON.stringify(items));render();
@@ -707,6 +717,7 @@ async function handleSyncConflict(id,e){
 async function pollCloudChanges(){
  if(!cfg.url||!cloudReady||!incrementalCloudReady||pollInFlight)return;
  pollInFlight=true;
+ let more=false;
  try{
   const p=await loadCloudChanges();let changed=false;
   for(const e of p.changes){
@@ -719,14 +730,16 @@ async function pollCloudChanges(){
    if(e.status==="conflict"&&pendingOps.some(o=>o.opId===e.opId)){await handleSyncConflict(e.id,e);changed=true;}
    else if(e.status==="ok"){const own=pendingOps.find(o=>o.opId===e.opId);if(own){acknowledgeOperation(own,e);changed=true;}}
   }
+  syncCursor=Math.max(syncCursor,Number(p.cursor||syncCursor));
   syncRevision=Math.max(syncRevision,Number(p.revision||0));saveSyncRevision();
+  more=Boolean(p.hasMore);
   if(changed){safeSet("ledger_items",JSON.stringify(items));render();}
   if(pendingOps.some(o=>!o.blocked))flushPendingOps();
   else if(p.changes.length){$("syncText").textContent="已取得其他裝置的 "+p.changes.length+" 筆更新。";$("syncDot").className="dot ok";}
   else if(!pendingOps.length){$("syncText").textContent="雲端資料已是最新。";$("syncDot").className="dot ok";}
  }catch(err){
   if(navigator.onLine===false)$("syncText").textContent="目前離線；變動保留在本機，網路恢復後會自動補送。";
- }finally{pollInFlight=false;}
+ }finally{pollInFlight=false;if(more)window.setTimeout(pollCloudChanges,150);}
 }
 function startCloudPolling(){
  if(!incrementalCloudReady||!cfg.url||pollTimer)return;
@@ -763,7 +776,7 @@ async function restoreCloudFromSheets(){
  try{
   const snapshot=await loadCloudItems();
   const cloudItems=snapshot.items.map(x=>({...x,createdAt:cloudTimestamp(x.createdAt,x.date)}));
-  syncRevision=Number(snapshot.revision||0);saveSyncRevision();safeSet("ledger_has_cloud_snapshot","1");
+  syncRevision=Number(snapshot.revision||0);syncCursor=Number(snapshot.cursor||1);saveSyncRevision();safeSet("ledger_has_cloud_snapshot","1");
   items=cloudItems;
   if(incrementalCloudReady){
    pendingOps.forEach(op=>{
