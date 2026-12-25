@@ -145,7 +145,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
  <div style="display:flex;gap:8px;margin-top:16px"><button class="primary" id="saveSettings">儲存並測試</button><button class="ghost" id="closeSettings">取消</button></div>
  <p class="note" id="settingsMsg"></p>
  </div></div>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 
 const $=id=>document.getElementById(id);
@@ -487,64 +487,137 @@ $("saveSettings").onclick=async()=>{
  $("settingsModal").classList.remove("open");
  await restoreCloudFromSheets();
 };
-$("exportBtn").onclick=()=>{
- if(!window.XLSX){
-  alert("Excel 匯出元件尚未載入，請確認網路連線後重新整理頁面再試一次。");
-  return;
- }
- const wb=XLSX.utils.book_new();
- const headers=["項目","種類","金額","日期","幣別","建立時間"];
- const types=[{key:"income",name:"收入"},{key:"expense",name:"支出"}];
- const dateKey=value=>String(value||"").slice(0,10);
- const formatCreatedAt=value=>{
-  if(value===null||value===undefined||value==="")return "";
-  const d=(typeof value==="number"||/^\d+$/.test(String(value)))
-   ?new Date(Number(value)):new Date(value);
-  if(Number.isNaN(d.getTime()))return String(value);
-  const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{
-   timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",
-   hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
-  }).formatToParts(d).map(part=>[part.type,part.value]));
-  return p.year+"-"+p.month+"-"+p.day+" "+p.hour+":"+p.minute+":"+p.second;
- };
+$("exportBtn").onclick=async()=>{
+ try{
+  if(!window.ExcelJS){
+   alert("Excel 匯出元件尚未載入，請確認網路連線後重新整理頁面再試一次。");
+   return;
+  }
 
- types.forEach(({key,name})=>{
-  const records=items.filter(x=>x.type===key).slice().sort((a,b)=>
-   dateKey(a.date).localeCompare(dateKey(b.date))||
-   Number(a.createdAt||0)-Number(b.createdAt||0)
-  );
-  const rows=[headers];
-  const merges=[];
-  const years=[...new Set(records.map(x=>dateKey(x.date).slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort();
+  const workbook=new ExcelJS.Workbook();
+  workbook.creator="Personal Ledger";
+  workbook.created=new Date();
+  workbook.modified=new Date();
 
-  years.forEach(year=>{
-   const yearRow=rows.length;
-   rows.push([year+"年"]);
-   merges.push({s:{r:yearRow,c:0},e:{r:yearRow,c:5}});
-   records.filter(x=>dateKey(x.date).startsWith(year)).forEach(x=>{
-    rows.push([
-     x.item||x.memo||"未命名項目",
-     x.category||"",
-     Number(x.amount)||0,
-     dateKey(x.date),
-     x.currency||"TWD",
-     formatCreatedAt(x.createdAt)
-    ]);
+  const headers=["項目","種類","金額","日期","幣別","建立時間"];
+  const types=[{key:"income",name:"收入"},{key:"expense",name:"支出"}];
+  const dateKey=value=>String(value||"").slice(0,10);
+
+  const formatCreatedAt=value=>{
+   if(value===null||value===undefined||value==="")return "";
+   const d=(typeof value==="number"||/^\d+$/.test(String(value)))
+    ?new Date(Number(value)):new Date(value);
+   if(Number.isNaN(d.getTime()))return String(value);
+   const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{
+    timeZone:"Asia/Taipei",
+    year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",second:"2-digit",
+    hourCycle:"h23"
+   }).formatToParts(d).map(part=>[part.type,part.value]));
+   return p.year+"-"+p.month+"-"+p.day+" "+p.hour+":"+p.minute+":"+p.second;
+  };
+
+  const headerFill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF2F2F2"}};
+  const yearFill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF2CC"}};
+
+  types.forEach(({key,name})=>{
+   const ws=workbook.addWorksheet(name);
+   ws.columns=[
+    {header:headers[0],key:"item",width:24},
+    {header:headers[1],key:"category",width:14},
+    {header:headers[2],key:"amount",width:12},
+    {header:headers[3],key:"date",width:14},
+    {header:headers[4],key:"currency",width:10},
+    {header:headers[5],key:"createdAt",width:22}
+   ];
+   ws.views=[{state:"frozen",ySplit:1}];
+
+   const header=ws.getRow(1);
+   header.height=24;
+   header.eachCell({includeEmpty:true},cell=>{
+    cell.font={bold:true};
+    cell.fill=headerFill;
+    cell.alignment={vertical:"middle"};
    });
+
+   const records=items
+    .filter(x=>x.type===key)
+    .slice()
+    .sort((a,b)=>
+     dateKey(a.date).localeCompare(dateKey(b.date))||
+     Number(a.createdAt||0)-Number(b.createdAt||0)
+    );
+
+   const groups=new Map();
+   const undated=[];
+   records.forEach(x=>{
+    const match=dateKey(x.date).match(/^(\d{4})-\d{2}-\d{2}$/);
+    if(!match){undated.push(x);return;}
+    if(!groups.has(match[1]))groups.set(match[1],[]);
+    groups.get(match[1]).push(x);
+   });
+
+   const years=Array.from(groups.keys()).sort((a,b)=>a.localeCompare(b));
+   years.forEach(year=>{
+    const yearRow=ws.addRow([year+"年"]);
+    ws.mergeCells(yearRow.number,1,yearRow.number,6);
+    yearRow.height=30;
+    for(let col=1;col<=6;col++){
+     const cell=yearRow.getCell(col);
+     cell.fill=yearFill;
+     cell.font={bold:true,size:12};
+     cell.alignment={vertical:"middle",horizontal:"left"};
+    }
+
+    groups.get(year).forEach(x=>{
+     ws.addRow({
+      item:x.item||x.memo||"未命名項目",
+      category:x.category||"",
+      amount:Number(x.amount)||0,
+      date:dateKey(x.date),
+      currency:x.currency||"TWD",
+      createdAt:formatCreatedAt(x.createdAt)
+     });
+    });
+   });
+
+   if(undated.length){
+    const yearRow=ws.addRow(["未指定年份"]);
+    ws.mergeCells(yearRow.number,1,yearRow.number,6);
+    yearRow.height=30;
+    for(let col=1;col<=6;col++){
+     const cell=yearRow.getCell(col);
+     cell.fill=yearFill;
+     cell.font={bold:true,size:12};
+     cell.alignment={vertical:"middle",horizontal:"left"};
+    }
+    undated.forEach(x=>{
+     ws.addRow({
+      item:x.item||x.memo||"未命名項目",
+      category:x.category||"",
+      amount:Number(x.amount)||0,
+      date:dateKey(x.date),
+      currency:x.currency||"TWD",
+      createdAt:formatCreatedAt(x.createdAt)
+     });
+    });
+   }
   });
 
-  const ws=XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"]=[{wch:24},{wch:14},{wch:12},{wch:14},{wch:10},{wch:22}];
-  if(merges.length)ws["!merges"]=merges;
-  XLSX.utils.book_append_sheet(wb,ws,name);
- });
-
- const stamp=new Intl.DateTimeFormat("en-CA",{
-  timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"
- }).format(new Date()).replace(/-/g,"");
- XLSX.writeFile(wb,"ledger-export-"+stamp+".xlsx");
-};
-;
+  const stamp=new Intl.DateTimeFormat("en-CA",{
+   timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"
+  }).format(new Date()).replace(/-/g,"");
+  const buffer=await workbook.xlsx.writeBuffer();
+  download(
+   "ledger-export-"+stamp+".xlsx",
+   buffer,
+   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  );
+ }catch(error){
+  console.error("Excel export failed:",error);
+  alert("Excel 匯出失敗，請重新整理頁面後再試一次。");
+ }
+};;
 $("jsonBtn").onclick=()=>download("ledger-backup.json",JSON.stringify({exportedAt:new Date().toISOString(),items},null,2),"application/json");
 function download(name,data,mime){
  const a=document.createElement("a");
