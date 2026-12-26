@@ -368,6 +368,10 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 #customWebClipPanel .custom-webclip-layout{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:start}
 #customWebClipPanel .custom-webclip-preview{width:112px;aspect-ratio:1;border-radius:23px;overflow:hidden;background:#CAE1DE;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#366F72}
 #customWebClipPanel .custom-webclip-preview img{display:block;width:100%;height:100%;object-fit:cover}
+#customWebClipPanel .custom-webclip-preview img[hidden]{display:none!important}
+#customWebClipPanel .custom-webclip-placeholder{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px;color:#366F72;text-align:center}
+#customWebClipPanel .custom-webclip-placeholder svg{display:block;width:64%;max-width:72px;height:auto}
+#customWebClipPanel .custom-webclip-placeholder span{font-size:11px;font-weight:700;letter-spacing:.08em}
 #customWebClipPanel .custom-webclip-fields{display:grid;gap:10px;min-width:0}
 #customWebClipPanel .custom-webclip-help{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:#F3F3EE;color:#66716D;font-size:12px;line-height:1.65}
 #customWebClipPanel .custom-webclip-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -462,7 +466,18 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
  <p class="note">從 iPhone 相簿選一張照片，產生專屬的全螢幕記帳網站圖示。這會另外新增一個桌面圖示，不會取代目前的 PWA。注意：iOS 可能將這個 Web Clip 視為獨立網站空間，不一定沿用原本 PWA 的本機記帳資料與 Google Sheets 設定；第一次使用前請先確認雲端備份，並在新圖示中檢查／重新設定雲端還原。</p>
  <div class="custom-webclip-layout">
   <div class="custom-webclip-preview" id="customWebClipPreviewBox" aria-label="圖示預覽">
-   <span id="customWebClipPreviewPlaceholder" aria-hidden="true">圖示預覽</span>
+   <div id="customWebClipPreviewPlaceholder" class="custom-webclip-placeholder" aria-hidden="true">
+    <svg viewBox="0 0 96 96" role="presentation" focusable="false">
+     <rect x="8" y="8" width="80" height="80" rx="19" fill="#FCFAF6" stroke="#4D8990" stroke-width="2"/>
+     <rect x="23" y="23" width="15" height="50" rx="5" fill="#E2EEEB"/>
+     <circle cx="30.5" cy="34" r="2.8" fill="#4D8990"/>
+     <circle cx="30.5" cy="48" r="2.8" fill="#4D8990"/>
+     <circle cx="30.5" cy="62" r="2.8" fill="#4D8990"/>
+     <path d="M49 34h24M49 48h24M49 62h24" fill="none" stroke="#4D8990" stroke-width="4" stroke-linecap="round"/>
+     <circle cx="73" cy="23" r="7" fill="#B79B69"/>
+    </svg>
+    <span>記帳工具</span>
+   </div>
    <img id="customWebClipPreview" alt="自訂桌面圖示預覽" hidden>
   </div>
   <div class="custom-webclip-fields">
