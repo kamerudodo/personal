@@ -358,6 +358,18 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 #entryForm .prefix-control input[type="date"]::-webkit-calendar-picker-indicator{
  margin-left:auto;
 }
+
+/* Optional iPhone custom home-screen Web Clip builder. */
+#customWebClipPanel .custom-webclip-layout{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:start}
+#customWebClipPanel .custom-webclip-preview{width:112px;aspect-ratio:1;border-radius:23px;overflow:hidden;background:#CAE1DE;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#366F72}
+#customWebClipPanel .custom-webclip-preview img{display:block;width:100%;height:100%;object-fit:cover}
+#customWebClipPanel .custom-webclip-fields{display:grid;gap:10px;min-width:0}
+#customWebClipPanel .custom-webclip-help{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:#F3F3EE;color:#66716D;font-size:12px;line-height:1.65}
+#customWebClipPanel .custom-webclip-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#customWebClipPanel .custom-webclip-status{margin:10px 0 0;font-size:12px;line-height:1.6;color:var(--muted);min-height:1.5em}
+#customWebClipPanel .custom-webclip-status.error{color:var(--red)}
+#customWebClipPanel .custom-webclip-status.success{color:var(--green)}
+@media(max-width:560px){#customWebClipPanel .custom-webclip-layout{grid-template-columns:84px minmax(0,1fr);gap:12px}#customWebClipPanel .custom-webclip-preview{width:84px;border-radius:18px}}
 </style>
 </head>
 <body>
@@ -413,6 +425,35 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
  </section>
  </div>
+
+<section class="panel" id="customWebClipPanel" aria-labelledby="customWebClipTitle">
+ <h3 id="customWebClipTitle">自訂 iPhone 桌面圖示 <span class="sub">（選用）</span></h3>
+ <p class="note">從 iPhone 相簿選一張照片，產生專屬的全螢幕記帳網站圖示。這會另外新增一個桌面圖示，不會取代目前的 PWA，也不會修改記帳資料。</p>
+ <div class="custom-webclip-layout">
+  <div class="custom-webclip-preview" id="customWebClipPreviewBox" aria-label="圖示預覽">
+   <span id="customWebClipPreviewPlaceholder" aria-hidden="true">圖示預覽</span>
+   <img id="customWebClipPreview" alt="自訂桌面圖示預覽" hidden>
+  </div>
+  <div class="custom-webclip-fields">
+   <label for="customWebClipImage">從相簿選擇圖片
+    <input id="customWebClipImage" type="file" accept="image/*">
+   </label>
+   <label for="customWebClipLabel">桌面顯示名稱
+    <input id="customWebClipLabel" type="text" maxlength="24" value="記帳工具" autocomplete="off">
+   </label>
+  </div>
+ </div>
+ <div class="custom-webclip-actions">
+  <button class="primary" id="customWebClipDownload" type="button" disabled>產生安裝檔</button>
+  <button class="ghost" id="customWebClipClear" type="button">清除選擇</button>
+ </div>
+ <p class="custom-webclip-status" id="customWebClipStatus" role="status" aria-live="polite">選擇照片後，會自動裁成正方形 PNG；圖片只會放進安裝檔，不會上傳到雲端。</p>
+ <div class="custom-webclip-help">
+  <strong>安裝方式：</strong>下載 .mobileconfig 後，打開 iPhone「設定」中的「已下載描述檔」，按「安裝」。這份描述檔只新增一個可移除的記帳網站 Web Clip，不包含 VPN、憑證或裝置管理註冊。<br>
+  <strong>還原方式：</strong>不喜歡時，長按新圖示並移除；也可以到「設定 → 一般 → VPN 與裝置管理」移除這份記帳圖示描述檔。原本的 PWA 圖示與記帳資料都會保留。
+ </div>
+</section>
+
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
 </div>
 <div class="modal" id="settingsModal"><div class="modalbox">
@@ -1118,6 +1159,160 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
  });
 }
 </script>
+
+
+<script>
+/* Create an optional, user-removable iOS Web Clip profile with a photo embedded
+   as PNG data. This does not modify the existing PWA or upload the photo. */
+(()=>{
+ const fileInput=document.getElementById("customWebClipImage");
+ const preview=document.getElementById("customWebClipPreview");
+ const placeholder=document.getElementById("customWebClipPreviewPlaceholder");
+ const labelInput=document.getElementById("customWebClipLabel");
+ const downloadButton=document.getElementById("customWebClipDownload");
+ const clearButton=document.getElementById("customWebClipClear");
+ const status=document.getElementById("customWebClipStatus");
+ if(!fileInput||!preview||!downloadButton)return;
+
+ let iconBase64="";
+ let previewUrl="";
+
+ function setStatus(message,kind=""){
+  status.textContent=message;
+  status.className="custom-webclip-status"+(kind?" "+kind:"");
+ }
+ function makeUuid(){
+  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
+   const r=Math.random()*16|0;
+   return (c==="x"?r:(r&3|8)).toString(16);
+  });
+ }
+ function xmlEscape(value){
+  return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+   .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+ }
+ function clearSelection(){
+  iconBase64="";
+  fileInput.value="";
+  preview.removeAttribute("src");
+  preview.hidden=true;
+  placeholder.hidden=false;
+  downloadButton.disabled=true;
+  setStatus("已清除圖片。原本的 PWA 圖示沒有變更。");
+  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl="";}
+ }
+
+ fileInput.addEventListener("change",()=>{
+  const file=fileInput.files&&fileInput.files[0];
+  if(!file)return;
+  if(!file.type.startsWith("image/")){
+   clearSelection();
+   setStatus("請選擇圖片檔案。","error");
+   return;
+  }
+  if(file.size>25*1024*1024){
+   clearSelection();
+   setStatus("圖片檔案太大，請選擇 25 MB 以下的照片。","error");
+   return;
+  }
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  previewUrl=URL.createObjectURL(file);
+  const image=new Image();
+  image.onload=()=>{
+   try{
+    const width=image.naturalWidth||image.width;
+    const height=image.naturalHeight||image.height;
+    if(!width||!height)throw new Error("圖片尺寸無法讀取");
+    const side=Math.min(width,height);
+    const sx=(width-side)/2;
+    const sy=(height-side)/2;
+    const canvas=document.createElement("canvas");
+    canvas.width=256;
+    canvas.height=256;
+    const context=canvas.getContext("2d");
+    if(!context)throw new Error("無法處理圖片");
+    context.drawImage(image,sx,sy,side,side,0,0,256,256);
+    const dataUrl=canvas.toDataURL("image/png");
+    iconBase64=dataUrl.slice(dataUrl.indexOf(",")+1);
+    if(!iconBase64)throw new Error("圖片轉換失敗");
+    preview.src=dataUrl;
+    preview.hidden=false;
+    placeholder.hidden=true;
+    downloadButton.disabled=false;
+    setStatus("圖片已準備好。預覽為置中正方形裁切，產生的圖示檔會嵌入照片，不會上傳。","success");
+   }catch(error){
+    console.error("Custom Web Clip image processing failed:",error);
+    clearSelection();
+    setStatus("無法讀取這張照片，請改選 JPG 或 PNG 圖片。","error");
+   }
+  };
+  image.onerror=()=>{
+   clearSelection();
+   setStatus("無法讀取這張照片，請改選 JPG 或 PNG 圖片。","error");
+  };
+  image.src=previewUrl;
+ });
+
+ clearButton.addEventListener("click",clearSelection);
+
+ downloadButton.addEventListener("click",()=>{
+  if(!iconBase64){
+   setStatus("請先從相簿選擇一張圖片。","error");
+   return;
+  }
+  const label=(labelInput.value||"記帳工具").trim().slice(0,24)||"記帳工具";
+  const profileUuid=makeUuid();
+  const webClipUuid=makeUuid();
+  const profileIdentifier="com.kamerudodo.personalledger.profile."+profileUuid;
+  const webClipIdentifier="com.kamerudodo.personalledger.webclip."+webClipUuid;
+  const url="https://kamerudodo.github.io/personal/";
+  const profileXml='<?xml version="1.0" encoding="UTF-8"?>\n'+
+   '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'+
+   '<plist version="1.0"><dict>\n'+
+   '<key>PayloadContent</key><array><dict>\n'+
+   '<key>FullScreen</key><true/>\n'+
+   '<key>IgnoreManifestScope</key><false/>\n'+
+   '<key>Icon</key><data>'+iconBase64+'</data>\n'+
+   '<key>IsRemovable</key><true/>\n'+
+   '<key>Label</key><string>'+xmlEscape(label)+'</string>\n'+
+   '<key>Precomposed</key><true/>\n'+
+   '<key>URL</key><string>'+url+'</string>\n'+
+   '<key>PayloadDescription</key><string>新增一個可移除的記帳網站桌面圖示。</string>\n'+
+   '<key>PayloadDisplayName</key><string>'+xmlEscape(label)+'</string>\n'+
+   '<key>PayloadIdentifier</key><string>'+webClipIdentifier+'</string>\n'+
+   '<key>PayloadType</key><string>com.apple.webClip.managed</string>\n'+
+   '<key>PayloadUUID</key><string>'+webClipUuid+'</string>\n'+
+   '<key>PayloadVersion</key><integer>1</integer>\n'+
+   '</dict></array>\n'+
+   '<key>PayloadDisplayName</key><string>'+xmlEscape(label)+" 桌面圖示</string>\n"+
+   '<key>PayloadIdentifier</key><string>'+profileIdentifier+'</string>\n'+
+   '<key>PayloadOrganization</key><string>Personal Ledger</string>\n'+
+   '<key>PayloadRemovalDisallowed</key><false/>\n'+
+   '<key>PayloadType</key><string>Configuration</string>\n'+
+   '<key>PayloadUUID</key><string>'+profileUuid+'</string>\n'+
+   '<key>PayloadVersion</key><integer>1</integer>\n'+
+   '</dict></plist>';
+  try{
+   const file=new Blob([profileXml],{type:"application/x-apple-aspen-config"});
+   const objectUrl=URL.createObjectURL(file);
+   const link=document.createElement("a");
+   link.href=objectUrl;
+   link.download="Personal-Ledger-Custom-Icon.mobileconfig";
+   link.style.display="none";
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+   setStatus("安裝檔已產生。請到 iPhone「設定」→「已下載描述檔」→「安裝」。這份檔案只包含一個可移除的全螢幕記帳網站圖示。","success");
+  }catch(error){
+   console.error("Custom Web Clip profile creation failed:",error);
+   setStatus("產生安裝檔失敗，請重新整理網站後再試。","error");
+  }
+ });
+})();
+</script>
+
 
 <noscript>
  <div style="position:fixed;left:12px;right:12px;bottom:18px;z-index:20;background:#fff4d8;color:#5e4b20;border:1px solid #e6d29b;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px #0002">
