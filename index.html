@@ -1070,10 +1070,9 @@ $("entryForm").addEventListener("submit",e=>{
  $("amount").value="";
  $("saveBtn").textContent="加入記帳";
 
- $("saveFeedback").textContent=wasEditing?"已更新紀錄，交易紀錄已同步更新。":"已加入記帳，紀錄已顯示在下方。";
+ $("saveFeedback").textContent=wasEditing?"已更新紀錄，交易紀錄已同步更新。":"已加入記帳，可以繼續新增下一筆。";
  $("saveFeedback").classList.add("show");
- $("records").scrollIntoView({behavior:"smooth",block:"start"});
- window.setTimeout(()=>$("saveFeedback").classList.remove("show"),4500);
+ window.setTimeout(()=>$("saveFeedback").classList.remove("show"),2500);
 
  // Do not hold up the visible save confirmation while backup is attempted.
  sync("upsert",x,wasEditing?x._version:0);
