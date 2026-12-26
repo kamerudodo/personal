@@ -2,7 +2,13 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7f7f3">
+<meta name="theme-color" content="#CAE1DE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="記帳工具">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./app-icon-192.png">
 <title>我的記帳本｜Personal Ledger</title>
 <style>
 :root{--bg:#F0EFE9;--paper:#FCFAF6;--ink:#25363E;--muted:#78858A;--line:#E5E2D9;--green:#4D8990;--green2:#E2EEEB;--red:#B86F69;--redbg:#F6EAE7;--gold:#B79B69;--shadow:0 8px 24px rgba(37,54,62,.045)}
@@ -1083,6 +1089,17 @@ render();
 updateCurrencyConversion();
 if(cfg.url&&cfg.key)restoreCloudFromSheets();
 
+</script>
+
+<script>
+/* Enable offline app shell. The service worker only caches this site's shell
+   and the ExcelJS library; all Google Apps Script requests stay network-only. */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+ window.addEventListener("load", () => {
+  navigator.serviceWorker.register("./service-worker.js", {scope:"./"})
+   .catch(error => console.warn("Offline support registration failed:", error));
+ });
+}
 </script>
 
 <noscript>
