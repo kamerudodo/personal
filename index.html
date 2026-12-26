@@ -622,7 +622,17 @@ async function flushPendingOps(){
 async function sync(action,item,baseVersion){
  if(!cfg.url)return false;
  if(!cloudReady){$("syncText").textContent="雲端資料尚未載入，暫停同步。";$("syncDot").className="dot err";return false;}
- if(incrementalCloudReady){queueOperation(action,item,baseVersion);if(navigator.onLine!==false)flushPendingOps();else{$("syncText").textContent="目前離線；變動已保留在本機，網路恢復後會自動補送。";$("syncDot").className="dot";}return true;}
+ if(incrementalCloudReady||navigator.onLine===false){
+  queueOperation(action,item,baseVersion);
+  if(incrementalCloudReady&&navigator.onLine!==false)flushPendingOps();
+  else{
+   $("syncText").textContent=incrementalCloudReady
+    ?"目前離線；變動已保留在本機，網路恢復後會自動補送。"
+    :"變動已保留在本機；啟用新版雲端同步後會自動補送。";
+   $("syncDot").className="dot";
+  }
+  return true;
+ }
  return sendCloudPayload({action:"replace",items},"舊版雲端服務相容同步（"+items.length+" 筆）");
 }
 
@@ -774,6 +784,13 @@ function cloudTimestamp(value,transactionDate){
 }
 
 async function restoreCloudFromSheets(){
+ if(cfg.url&&cfg.key&&navigator.onLine===false&&safeGet("ledger_has_cloud_snapshot","")==="1"){
+  cloudReady=true;
+  render();
+  $("syncText").textContent="目前離線，已使用本機保存的資料。新增／修改／刪除會先留在這台裝置，連線恢復後再同步。";
+  $("syncDot").className="dot";
+  return true;
+ }
  if(!cfg.url||!cfg.key){
   cloudReady=true;
   $("syncText").textContent="請先設定 Google Sheets 網址及備份識別碼。";
