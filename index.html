@@ -17,7 +17,7 @@ a{color:inherit}.wrap{max-width:1100px;margin:auto;padding:28px 22px 60px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
 .brand small{letter-spacing:.16em;color:var(--muted);font-size:10px;font-weight:700}.brand h1{font-size:27px;letter-spacing:.04em;margin:3px 0 0}
 nav{display:flex;gap:7px;flex-wrap:wrap}nav a{font-size:13px;text-decoration:none;color:var(--muted);padding:8px 12px;border-radius:30px}nav a:hover,nav a.active{background:var(--green2);color:var(--green)}
-.hero{background:#CAE1DE;border-radius:22px;padding:26px 28px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:end;gap:20px}
+.hero{position:relative;background:#CAE1DE;border-radius:22px;padding:26px 28px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:end;gap:20px}
 .eyebrow{font-size:11px;letter-spacing:.13em;color:var(--green);font-weight:700}.hero h2{font-size:25px;margin:5px 0}.hero p{margin:0;color:#657060;font-size:13px}.month{font-size:13px;color:#566451;white-space:nowrap}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-bottom:18px}.card,.panel{background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:19px;box-shadow:var(--shadow)}
 .card .label{color:var(--muted);font-size:12px}.amount{font-size:26px;font-weight:750;margin-top:6px;letter-spacing:-.03em}.income{color:var(--green)}.expense{color:var(--red)}.balance{color:var(--ink)}
@@ -373,7 +373,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 
 /* Compact PWA controls and collapsible custom icon section. */
 .hero-meta{display:flex;align-items:center;gap:9px}
-.refresh-page-btn{width:29px;height:29px;min-width:29px;padding:0;border:1px solid rgba(37,54,62,.16);border-radius:50%;background:rgba(252,250,246,.58);color:var(--ink);font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.refresh-page-btn{position:absolute;top:16px;right:16px;width:29px;height:29px;min-width:29px;padding:0;border:1px solid rgba(37,54,62,.16);border-radius:50%;background:rgba(252,250,246,.58);color:var(--ink);font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer}
 .refresh-page-btn:active{transform:rotate(35deg)}
 .custom-webclip-details{padding:0;overflow:hidden}
 .custom-webclip-details>summary{list-style:none;cursor:pointer;padding:15px 19px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:700}
@@ -385,13 +385,13 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 .shortcut-url-row input{flex:1;min-width:0;border:0;background:transparent;padding:5px 2px;font-size:12px;color:var(--muted)}
 .shortcut-url-row .ghost{padding:7px 10px;font-size:12px;white-space:nowrap}
 .shortcut-url-status{font-size:11px;color:var(--green);white-space:nowrap}
-@media(max-width:560px){.hero-meta{gap:6px}.refresh-page-btn{width:27px;height:27px;min-width:27px}.custom-webclip-details>summary{padding:14px 16px}.custom-webclip-content{padding:0 16px 16px}.shortcut-url-row{gap:5px;padding:6px 8px}}
+@media(max-width:560px){.hero-meta{gap:6px}.refresh-page-btn{top:12px;right:12px;width:27px;height:27px;min-width:27px}.custom-webclip-details>summary{padding:14px 16px}.custom-webclip-content{padding:0 16px 16px}.shortcut-url-row{gap:5px;padding:6px 8px}}
 
 </style>
 </head>
 <body>
 <div class="wrap">
-<section class="hero" id="overview"><div><div class="eyebrow">YOUR MONEY, CLEARLY</div><h2>每一筆，都好好記下。</h2><p>簡單記帳，掌握日常收支。</p></div><div class="hero-meta"><div class="month" id="monthLabel"></div><button class="refresh-page-btn" id="refreshPageBtn" type="button" aria-label="重新整理網站" title="重新整理">↻</button></div></section>
+<section class="hero" id="overview"><div><div class="eyebrow">YOUR MONEY, CLEARLY</div><h2>每一筆，都好好記下。</h2><p>簡單記帳，掌握日常收支。</p></div><div class="hero-meta"><div class="month" id="monthLabel"></div></div><button class="refresh-page-btn" id="refreshPageBtn" type="button" aria-label="重新整理網站" title="重新整理">↻</button></section>
 
 <section class="ledger-heading" aria-label="記帳區標題">
  <h1>記帳工具</h1>
