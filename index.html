@@ -1265,6 +1265,9 @@ render();
 updateCurrencyConversion();
 updateDailyJpyTwdRate();
 window.addEventListener("online",updateDailyJpyTwdRate);
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible")updateDailyJpyTwdRate();
+});
 if(cfg.url&&cfg.key)restoreCloudFromSheets();
 
 </script>
