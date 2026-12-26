@@ -944,11 +944,16 @@ async function updateDailyJpyTwdRate(){
  const currentRate=Number($("exchangeRate").value)||Number(safeGet("ledger_rate","0.22"))||0.22;
  if(lastChecked===todayKey){
   const sourceDate=safeGet("ledger_rate_source_date","");
-  showExchangeRateStatus(
-   sourceDate
-    ?"參考匯率 1 JPY = "+currentRate.toFixed(5)+" TWD · 資料日期 "+sourceDate+" · 每日更新"
-    :"今日已檢查匯率 · 使用已儲存數值"
-  );
+  const manualDate=safeGet("ledger_rate_manual_date","");
+  if(manualDate===todayKey){
+   showExchangeRateStatus("今日參考匯率已取得（"+sourceDate+"），目前使用手動設定的匯率 "+currentRate+" TWD。");
+  }else{
+   showExchangeRateStatus(
+    sourceDate
+     ?"參考匯率 1 JPY = "+currentRate.toFixed(5)+" TWD · 資料日期 "+sourceDate+" · Frankfurter"
+     :"今日已檢查匯率 · 使用已儲存數值"
+   );
+  }
   return;
  }
  if(!navigator.onLine){
@@ -992,6 +997,7 @@ $("clearJpyAmount").addEventListener("click",()=>{
 });
 $("exchangeRate").addEventListener("input",()=>{
  exchangeRateManuallyEdited=true;
+ safeSet("ledger_rate_manual_date",taipeiCalendarDate());
  const rate=Number($("exchangeRate").value);
  if(Number.isFinite(rate)&&rate>0)safeSet("ledger_rate",String(rate));
  showExchangeRateStatus("目前使用手動設定的匯率；下一個台灣日期會自動更新。");
@@ -1003,6 +1009,7 @@ $("exchangeRate").addEventListener("change",()=>{
   $("exchangeRate").value=safeGet("ledger_rate","0.22");
  }else{
   exchangeRateManuallyEdited=true;
+  safeSet("ledger_rate_manual_date",taipeiCalendarDate());
   safeSet("ledger_rate",String(rate));
   showExchangeRateStatus("目前使用手動設定的匯率；下一個台灣日期會自動更新。");
  }
