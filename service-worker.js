@@ -6,8 +6,7 @@ const SHELL_ASSETS = [
   "./index.html",
   "./manifest.webmanifest",
   "./app-icon-192.png",
-  "./app-icon-512.png",
-  "./apple-touch-icon.png"
+  "./app-icon.svg"
 ];
 const EXTERNAL_ASSETS = [
   "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"
