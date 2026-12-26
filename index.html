@@ -1180,9 +1180,18 @@ if(cfg.url&&cfg.key)restoreCloudFromSheets();
 /* Enable offline app shell. The service worker only caches this site's shell
    and the ExcelJS library; all Google Apps Script requests stay network-only. */
 if ("serviceWorker" in navigator && location.protocol === "https:") {
- window.addEventListener("load", () => {
-  navigator.serviceWorker.register("./service-worker.js", {scope:"./"})
-   .catch(error => console.warn("Offline support registration failed:", error));
+ const checkForAppUpdate = async () => {
+  try {
+   const registration = await navigator.serviceWorker.register("./service-worker.js", {scope:"./"});
+   await registration.update();
+  } catch (error) {
+   // Offline use remains available from the last cached app shell.
+   console.warn("App update check skipped:", error);
+  }
+ };
+ window.addEventListener("load", checkForAppUpdate, {once:true});
+ document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") checkForAppUpdate();
  });
 }
 </script>
@@ -1369,7 +1378,36 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
  });
 })();
 
-document.getElementById("refreshPageBtn")?.addEventListener("click",()=>window.location.reload());
+document.getElementById("refreshPageBtn")?.addEventListener("click",async()=>{
+ const button=document.getElementById("refreshPageBtn");
+ if(button)button.disabled=true;
+ try{
+  if("serviceWorker" in navigator){
+   const registration=await navigator.serviceWorker.getRegistration("./");
+   if(registration){
+    await registration.update();
+    const worker=registration.installing;
+    if(worker&&worker.state!=="activated"){
+     await new Promise(resolve=>{
+      const timer=window.setTimeout(resolve,8000);
+      const finish=()=>{
+       if(worker.state==="activated"||worker.state==="redundant"){
+        window.clearTimeout(timer);
+        resolve();
+       }
+      };
+      worker.addEventListener("statechange",finish);
+      finish();
+     });
+    }
+   }
+  }
+ }catch(error){
+  console.warn("Refresh update check failed; reloading current page:",error);
+ }finally{
+  window.location.reload();
+ }
+});
 </script>
 
 <noscript>
