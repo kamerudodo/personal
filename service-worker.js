@@ -1,6 +1,6 @@
 /* Personal Ledger offline shell, scoped to /personal/. */
 const CACHE_PREFIX = "personal-ledger-";
-const CACHE_NAME = CACHE_PREFIX + "shell-v2";
+const CACHE_NAME = CACHE_PREFIX + "shell-v3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -15,12 +15,22 @@ const EXTERNAL_ASSETS = [
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(SHELL_ASSETS);
+
+    // Always seed a new cache from the network, bypassing stale HTTP cache.
+    await Promise.all(SHELL_ASSETS.map(async asset => {
+      const url = new URL(asset, self.registration.scope).href;
+      const response = await fetch(url, {cache:"reload"});
+      if (!response || !response.ok) {
+        throw new Error("Unable to refresh app shell asset: " + url);
+      }
+      await cache.put(url, response);
+    }));
+
     // Excel export is optional for installation; failure must not block
-    // offline app startup. It will be cached on the first successful request.
+    // offline app startup. Cache it when the CDN is reachable.
     for (const asset of EXTERNAL_ASSETS) {
       try {
-        const response = await fetch(asset, {mode:"cors", cache:"no-cache"});
+        const response = await fetch(asset, {mode:"cors", cache:"reload"});
         if (response && response.ok) await cache.put(asset, response);
       } catch (error) {
         // Keep installing even when the CDN is temporarily unavailable.
@@ -54,7 +64,7 @@ self.addEventListener("fetch", event => {
       const cached = await cache.match(request);
       if (cached) return cached;
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, {cache:"reload"});
         if (response && response.ok) await cache.put(request, response.clone());
         return response;
       } catch (error) {
@@ -70,13 +80,13 @@ self.addEventListener("fetch", event => {
   // Never intercept Google Apps Script/API traffic. It must remain network-only.
   if (url.origin !== self.location.origin) return;
 
-  // For page navigation, prefer the newest site version and fall back to the
-  // cached app shell when offline.
+  // Always fetch the latest HTML when online; use the last good shell offline.
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const response = await fetch(request);
+        const freshRequest = new Request(request, {cache:"reload"});
+        const response = await fetch(freshRequest);
         if (response && response.ok) {
           await cache.put("./index.html", response.clone());
           await cache.put("./", response.clone());
@@ -95,22 +105,22 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // App shell assets use cache-first with network fill.
+  // App shell resources are also network-first so icon/manifest updates appear.
   if (url.pathname.endsWith("/manifest.webmanifest") ||
       url.pathname.endsWith("/app-icon-192.png") ||
       url.pathname.endsWith("/app-icon-512.png") ||
+      url.pathname.endsWith("/app-icon.svg") ||
       url.pathname.endsWith("/apple-touch-icon.png") ||
       url.pathname.endsWith("/index.html")) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
-      if (cached) return cached;
       try {
-        const response = await fetch(request);
+        const freshRequest = new Request(request, {cache:"reload"});
+        const response = await fetch(freshRequest);
         if (response && response.ok) await cache.put(request, response.clone());
         return response;
       } catch (error) {
-        return new Response("", {status:503});
+        return (await cache.match(request)) || new Response("", {status:503});
       }
     })());
   }
