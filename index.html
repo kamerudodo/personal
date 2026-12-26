@@ -27,7 +27,8 @@ label{font-size:12px;color:var(--muted);display:grid;gap:6px}input,select,textar
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.primary{background:var(--green);color:white;border:0;border-radius:11px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer}.primary:hover{filter:brightness(.95)}.ghost{background:white;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer}.danger{color:var(--red)}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.filters{display:flex;gap:7px;flex-wrap:wrap}.filters input,.filters select{width:auto;min-width:125px;padding:8px 10px;font-size:12px}
 .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:540px}th{text-align:left;color:var(--muted);font-size:11px;font-weight:600;padding:10px;border-bottom:1px solid var(--line)}td{padding:12px 10px;border-bottom:1px solid #f0f0eb;font-size:13px}tr:last-child td{border-bottom:0}.tag{display:inline-block;background:#f1f3ee;color:#66735f;border-radius:30px;padding:4px 9px;font-size:11px}.actions{display:flex;gap:5px}.actions button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px}
-.bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.barrow{display:grid;grid-template-columns:75px 1fr 75px;gap:9px;align-items:center;margin:12px 0;font-size:12px}.bar{height:8px;background:#f0f1ec;border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:#8ba68c;border-radius:10px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.bottom-settings-column{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;align-content:start}.barrow{display:grid;grid-template-columns:75px 1fr 75px;gap:9px;align-items:center;margin:12px 0;font-size:12px}.bar{height:8px;background:#f0f1ec;border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:#8ba68c;border-radius:10px}
 .save-feedback{display:none;padding:10px 12px;border-radius:10px;background:var(--green2);color:var(--green);font-size:13px;font-weight:700}.save-feedback.show{display:block}
 .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}.dot{width:8px;height:8px;border-radius:50%;background:#c5a35c}.dot.ok{background:#6b9871}.dot.err{background:#bd6459}
 footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
@@ -444,6 +445,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 </section>
 </div>
 <div class="bottom" id="analysis">
+ <div class="bottom-settings-column">
  <details class="panel custom-webclip-details" id="backupPanel">
   <summary>資料與備份</summary>
   <div class="custom-webclip-content">
@@ -452,7 +454,6 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="settingsBtn">設定 Google Sheets</button><button class="ghost" id="restoreBtn">從雲端還原</button><button class="ghost" id="exportBtn">匯出 Excel</button><button class="ghost" id="jsonBtn">下載完整備份</button></div>
   </div>
  </details>
- </div>
 
 <details class="panel custom-webclip-details" id="customWebClipPanel">
 
@@ -490,6 +491,8 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
  <input id="shortcutCopyUrl" type="text" value="https://kamerudodo.github.io/personal/" readonly aria-label="記帳網站網址">
  <button class="ghost" id="copyShortcutUrlBtn" type="button" aria-label="複製記帳網站網址">複製</button>
  <span class="shortcut-url-status" id="shortcutUrlStatus" role="status" aria-live="polite"></span>
+</div>
+ </div>
 </div>
 
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
