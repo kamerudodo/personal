@@ -1,6 +1,6 @@
 /* Personal Ledger offline shell, scoped to /personal/. */
 const CACHE_PREFIX = "personal-ledger-";
-const CACHE_NAME = CACHE_PREFIX + "shell-v1";
+const CACHE_NAME = CACHE_PREFIX + "shell-v2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
