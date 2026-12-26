@@ -229,6 +229,9 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 .bottom{grid-template-columns:1.02fr 1.35fr;align-items:start}
 .converter-fields{display:grid;gap:12px;margin-top:18px}
 .converter-fields input{height:52px;padding:12px 16px;font-size:18px}
+.converter-amount-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-width:0}
+.converter-amount-row input{min-width:0;width:100%}
+.converter-clear{height:52px;min-width:60px;padding:0 13px;font-size:14px;border-radius:10px;color:var(--muted)}
 .converter-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-top:18px;color:var(--muted);font-size:14px}
 .converter-result strong{color:var(--ink);font-size:20px}
 @media(max-width:800px){
@@ -415,7 +418,10 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 <section class="panel" id="currencyConverter">
   <h3>日圓匯率換算</h3>
   <div class="converter-fields">
-   <input id="jpyAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="輸入日圓金額" aria-label="輸入日圓金額">
+   <div class="converter-amount-row">
+    <input id="jpyAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="輸入日圓金額" aria-label="輸入日圓金額">
+    <button class="ghost converter-clear" id="clearJpyAmount" type="button" aria-label="清除日圓金額">清除</button>
+   </div>
    <input id="exchangeRate" type="number" min="0.0001" step="0.0001" inputmode="decimal" value="0.22" aria-label="日圓兌台幣匯率">
   </div>
   <div class="converter-result"><span>輸入金額後換算台幣</span><strong id="conversionResult"></strong></div>
@@ -913,6 +919,11 @@ function updateCurrencyConversion(){
  $("conversionResult").textContent="NT$ "+(amount*rate).toLocaleString("zh-TW",{maximumFractionDigits:2});
 }
 $("jpyAmount").addEventListener("input",updateCurrencyConversion);
+$("clearJpyAmount").addEventListener("click",()=>{
+ $("jpyAmount").value="";
+ updateCurrencyConversion();
+ $("jpyAmount").focus();
+});
 $("exchangeRate").addEventListener("input",()=>{
  const rate=Number($("exchangeRate").value);
  if(Number.isFinite(rate)&&rate>0)safeSet("ledger_rate",String(rate));
