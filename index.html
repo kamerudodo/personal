@@ -370,11 +370,28 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
 #customWebClipPanel .custom-webclip-status.error{color:var(--red)}
 #customWebClipPanel .custom-webclip-status.success{color:var(--green)}
 @media(max-width:560px){#customWebClipPanel .custom-webclip-layout{grid-template-columns:84px minmax(0,1fr);gap:12px}#customWebClipPanel .custom-webclip-preview{width:84px;border-radius:18px}}
+
+/* Compact PWA controls and collapsible custom icon section. */
+.hero-meta{display:flex;align-items:center;gap:9px}
+.refresh-page-btn{width:29px;height:29px;min-width:29px;padding:0;border:1px solid rgba(37,54,62,.16);border-radius:50%;background:rgba(252,250,246,.58);color:var(--ink);font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.refresh-page-btn:active{transform:rotate(35deg)}
+.custom-webclip-details{padding:0;overflow:hidden}
+.custom-webclip-details>summary{list-style:none;cursor:pointer;padding:15px 19px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:700}
+.custom-webclip-details>summary::-webkit-details-marker{display:none}
+.custom-webclip-details>summary::after{content:"＋";font-size:17px;font-weight:400;color:var(--muted)}
+.custom-webclip-details[open]>summary::after{content:"−"}
+.custom-webclip-content{padding:0 19px 19px}
+.shortcut-url-row{display:flex;align-items:center;gap:7px;margin-top:10px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.shortcut-url-row input{flex:1;min-width:0;border:0;background:transparent;padding:5px 2px;font-size:12px;color:var(--muted)}
+.shortcut-url-row .ghost{padding:7px 10px;font-size:12px;white-space:nowrap}
+.shortcut-url-status{font-size:11px;color:var(--green);white-space:nowrap}
+@media(max-width:560px){.hero-meta{gap:6px}.refresh-page-btn{width:27px;height:27px;min-width:27px}.custom-webclip-details>summary{padding:14px 16px}.custom-webclip-content{padding:0 16px 16px}.shortcut-url-row{gap:5px;padding:6px 8px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
-<section class="hero" id="overview"><div><div class="eyebrow">YOUR MONEY, CLEARLY</div><h2>每一筆，都好好記下。</h2><p>簡單記帳，掌握日常收支。</p></div><div class="month" id="monthLabel"></div></section>
+<section class="hero" id="overview"><div><div class="eyebrow">YOUR MONEY, CLEARLY</div><h2>每一筆，都好好記下。</h2><p>簡單記帳，掌握日常收支。</p></div><div class="hero-meta"><div class="month" id="monthLabel"></div><button class="refresh-page-btn" id="refreshPageBtn" type="button" aria-label="重新整理網站" title="重新整理">↻</button></div></section>
 
 <section class="ledger-heading" aria-label="記帳區標題">
  <h1>記帳工具</h1>
@@ -426,8 +443,10 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
  </section>
  </div>
 
-<section class="panel" id="customWebClipPanel" aria-labelledby="customWebClipTitle">
- <h3 id="customWebClipTitle">自訂 iPhone 桌面圖示 <span class="sub">（選用）</span></h3>
+<details class="panel custom-webclip-details" id="customWebClipPanel">
+
+ <summary id="customWebClipTitle">自訂 iPhone 桌面圖示 <span class="sub">（選用）</span></summary>
+ <div class="custom-webclip-content">
  <p class="note">從 iPhone 相簿選一張照片，產生專屬的全螢幕記帳網站圖示。這會另外新增一個桌面圖示，不會取代目前的 PWA。注意：iOS 可能將這個 Web Clip 視為獨立網站空間，不一定沿用原本 PWA 的本機記帳資料與 Google Sheets 設定；第一次使用前請先確認雲端備份，並在新圖示中檢查／重新設定雲端還原。</p>
  <div class="custom-webclip-layout">
   <div class="custom-webclip-preview" id="customWebClipPreviewBox" aria-label="圖示預覽">
@@ -453,17 +472,14 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   <strong>還原方式：</strong>不喜歡時，長按新圖示並移除；也可以到「設定 → 一般 → VPN 與裝置管理」移除這份記帳圖示描述檔。原本的 PWA 圖示與記帳資料都會保留。
  </div>
 
-<section class="panel" id="shortcutUrlPanel" aria-labelledby="shortcutUrlTitle" style="margin-top:14px">
- <h3 id="shortcutUrlTitle">一般捷徑使用網址</h3>
- <p class="note">想用 iPhone「捷徑」App 建立一般桌面捷徑時，複製這個網址，貼到「開啟 URL」動作即可。</p>
- <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-  <input id="shortcutCopyUrl" type="text" value="https://kamerudodo.github.io/personal/" readonly aria-label="記帳網站網址" style="flex:1;min-width:220px">
-  <button class="ghost" id="copyShortcutUrlBtn" type="button">複製網址</button>
- </div>
- <p class="custom-webclip-status" id="shortcutUrlStatus" role="status" aria-live="polite"></p>
-</section>
+</div>
+</details>
 
-</section>
+<div class="shortcut-url-row" id="shortcutUrlPanel">
+ <input id="shortcutCopyUrl" type="text" value="https://kamerudodo.github.io/personal/" readonly aria-label="記帳網站網址">
+ <button class="ghost" id="copyShortcutUrlBtn" type="button" aria-label="複製記帳網站網址">複製</button>
+ <span class="shortcut-url-status" id="shortcutUrlStatus" role="status" aria-live="polite"></span>
+</div>
 
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
 </div>
@@ -1322,6 +1338,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   }
  });
 })();
+</script>
 
 <script>
 (()=>{
@@ -1340,21 +1357,20 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     input.setSelectionRange(0,value.length);
     if(!document.execCommand("copy"))throw new Error("copy failed");
    }
-   status.textContent="已複製網址，可以貼到 iPhone 捷徑的「開啟 URL」動作。";
+   status.textContent="已複製";
    status.className="custom-webclip-status success";
   }catch(error){
    input.focus();
    input.select();
    input.setSelectionRange(0,value.length);
-   status.textContent="請長按上方網址，選擇「拷貝」。";
+   status.textContent="請長按網址並選擇拷貝";
    status.className="custom-webclip-status";
   }
  });
 })();
-</script>
 
+document.getElementById("refreshPageBtn")?.addEventListener("click",()=>window.location.reload());
 </script>
-
 
 <noscript>
  <div style="position:fixed;left:12px;right:12px;bottom:18px;z-index:20;background:#fff4d8;color:#5e4b20;border:1px solid #e6d29b;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 4px 18px #0002">
