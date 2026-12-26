@@ -233,6 +233,7 @@ footer{margin-top:25px;color:var(--muted);font-size:11px;text-align:center}
 .converter-amount-row input{min-width:0;width:100%}
 .converter-clear{height:52px;min-width:60px;padding:0 13px;font-size:14px;border-radius:10px;color:var(--muted)}
 .converter-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-top:18px;color:var(--muted);font-size:14px}
+.exchange-rate-status{margin:-4px 2px 0;color:var(--muted);font-size:11px;line-height:1.45}
 .converter-result strong{color:var(--ink);font-size:20px}
 @media(max-width:800px){
  .bottom{grid-template-columns:minmax(0,1fr)}
@@ -423,6 +424,7 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
     <button class="ghost converter-clear" id="clearJpyAmount" type="button" aria-label="清除日圓金額">清除</button>
    </div>
    <input id="exchangeRate" type="number" min="0.0001" step="0.0001" inputmode="decimal" value="0.22" aria-label="日圓兌台幣匯率">
+   <p id="exchangeRateStatus" class="exchange-rate-status" role="status" aria-live="polite">匯率每日自動更新；目前先使用上次儲存的匯率。</p>
   </div>
   <div class="converter-result"><span>輸入金額後換算台幣</span><strong id="conversionResult"></strong></div>
  </section>
@@ -918,6 +920,70 @@ function updateCurrencyConversion(){
  }
  $("conversionResult").textContent="NT$ "+(amount*rate).toLocaleString("zh-TW",{maximumFractionDigits:2});
 }
+
+// Fetch the JPY/TWD reference rate once per Taiwan calendar day.
+// The last saved rate remains usable offline or when the rate service is unavailable.
+let exchangeRateManuallyEdited=false;
+const JPY_TWD_RATE_URL="https://api.frankfurter.dev/v2/rate/jpy/twd";
+function taipeiCalendarDate(){
+ const parts=new Intl.DateTimeFormat("en-CA",{
+  timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"
+ }).formatToParts(new Date());
+ const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+ return values.year+"-"+values.month+"-"+values.day;
+}
+function showExchangeRateStatus(message,kind=""){
+ const el=$("exchangeRateStatus");
+ if(!el)return;
+ el.textContent=message;
+ el.className="exchange-rate-status"+(kind?" "+kind:"");
+}
+async function updateDailyJpyTwdRate(){
+ const todayKey=taipeiCalendarDate();
+ const lastChecked=safeGet("ledger_rate_checked_date","");
+ const currentRate=Number($("exchangeRate").value)||Number(safeGet("ledger_rate","0.22"))||0.22;
+ if(lastChecked===todayKey){
+  const sourceDate=safeGet("ledger_rate_source_date","");
+  showExchangeRateStatus(
+   sourceDate
+    ?"參考匯率 1 JPY = "+currentRate.toFixed(5)+" TWD · 資料日期 "+sourceDate+" · 每日更新"
+    :"今日已檢查匯率 · 使用已儲存數值"
+  );
+  return;
+ }
+ if(!navigator.onLine){
+  showExchangeRateStatus("目前離線，沿用上次匯率 "+currentRate+"；恢復網路後會自動更新。");
+  return;
+ }
+ showExchangeRateStatus("正在取得今日最新日圓參考匯率…");
+ try{
+  const response=await fetch(JPY_TWD_RATE_URL,{cache:"no-store"});
+  if(!response.ok)throw new Error("Rate service HTTP "+response.status);
+  const data=await response.json();
+  const rate=Number(data&&data.rate);
+  const rateDate=String(data&&data.date||"");
+  if(!Number.isFinite(rate)||rate<=0||data.base!=="JPY"||data.quote!=="TWD"||!/^\d{4}-\d{2}-\d{2}$/.test(rateDate)){
+   throw new Error("Invalid JPY/TWD rate response");
+  }
+
+  safeSet("ledger_rate_checked_date",todayKey);
+  safeSet("ledger_rate_source_date",rateDate);
+  safeSet("ledger_rate_source","Frankfurter");
+
+  if(exchangeRateManuallyEdited){
+   showExchangeRateStatus("今日參考匯率已取得（"+rateDate+"），目前保留你手動設定的匯率。");
+   return;
+  }
+
+  $("exchangeRate").value=String(rate);
+  safeSet("ledger_rate",String(rate));
+  updateCurrencyConversion();
+  showExchangeRateStatus("參考匯率 1 JPY = "+rate.toFixed(5)+" TWD · 資料日期 "+rateDate+" · Frankfurter");
+ }catch(error){
+  console.warn("Daily JPY/TWD rate update failed:",error);
+  showExchangeRateStatus("匯率更新暫時失敗，沿用上次儲存的匯率 "+currentRate+"；稍後會再試。");
+ }
+}
 $("jpyAmount").addEventListener("input",updateCurrencyConversion);
 $("clearJpyAmount").addEventListener("click",()=>{
  $("jpyAmount").value="";
@@ -925,8 +991,10 @@ $("clearJpyAmount").addEventListener("click",()=>{
  $("jpyAmount").focus();
 });
 $("exchangeRate").addEventListener("input",()=>{
+ exchangeRateManuallyEdited=true;
  const rate=Number($("exchangeRate").value);
  if(Number.isFinite(rate)&&rate>0)safeSet("ledger_rate",String(rate));
+ showExchangeRateStatus("目前使用手動設定的匯率；下一個台灣日期會自動更新。");
  updateCurrencyConversion();
 });
 $("exchangeRate").addEventListener("change",()=>{
@@ -934,7 +1002,9 @@ $("exchangeRate").addEventListener("change",()=>{
  if(!Number.isFinite(rate)||rate<=0){
   $("exchangeRate").value=safeGet("ledger_rate","0.22");
  }else{
+  exchangeRateManuallyEdited=true;
   safeSet("ledger_rate",String(rate));
+  showExchangeRateStatus("目前使用手動設定的匯率；下一個台灣日期會自動更新。");
  }
  updateCurrencyConversion();
 });
@@ -1186,6 +1256,8 @@ function download(name,data,mime){
 }
 render();
 updateCurrencyConversion();
+updateDailyJpyTwdRate();
+window.addEventListener("online",updateDailyJpyTwdRate);
 if(cfg.url&&cfg.key)restoreCloudFromSheets();
 
 </script>
