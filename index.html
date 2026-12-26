@@ -452,6 +452,17 @@ input,select,textarea{background:var(--paper);border-color:var(--line);color:var
   <strong>安裝方式：</strong>下載 .mobileconfig 後，打開 iPhone「設定」中的「已下載描述檔」，按「安裝」。這份描述檔只新增一個可移除的記帳網站 Web Clip，不包含 VPN、憑證或裝置管理註冊。<br>
   <strong>還原方式：</strong>不喜歡時，長按新圖示並移除；也可以到「設定 → 一般 → VPN 與裝置管理」移除這份記帳圖示描述檔。原本的 PWA 圖示與記帳資料都會保留。
  </div>
+
+<section class="panel" id="shortcutUrlPanel" aria-labelledby="shortcutUrlTitle" style="margin-top:14px">
+ <h3 id="shortcutUrlTitle">一般捷徑使用網址</h3>
+ <p class="note">想用 iPhone「捷徑」App 建立一般桌面捷徑時，複製這個網址，貼到「開啟 URL」動作即可。</p>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <input id="shortcutCopyUrl" type="text" value="https://kamerudodo.github.io/personal/" readonly aria-label="記帳網站網址" style="flex:1;min-width:220px">
+  <button class="ghost" id="copyShortcutUrlBtn" type="button">複製網址</button>
+ </div>
+ <p class="custom-webclip-status" id="shortcutUrlStatus" role="status" aria-live="polite"></p>
+</section>
+
 </section>
 
 <footer>PERSONAL LEDGER · 私人記帳本 · 資料預設保存在目前瀏覽器</footer>
@@ -1311,6 +1322,37 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   }
  });
 })();
+
+<script>
+(()=>{
+ const button=document.getElementById("copyShortcutUrlBtn");
+ const input=document.getElementById("shortcutCopyUrl");
+ const status=document.getElementById("shortcutUrlStatus");
+ if(!button||!input||!status)return;
+ button.addEventListener("click",async()=>{
+  const value=input.value;
+  try{
+   if(navigator.clipboard&&window.isSecureContext){
+    await navigator.clipboard.writeText(value);
+   }else{
+    input.focus();
+    input.select();
+    input.setSelectionRange(0,value.length);
+    if(!document.execCommand("copy"))throw new Error("copy failed");
+   }
+   status.textContent="已複製網址，可以貼到 iPhone 捷徑的「開啟 URL」動作。";
+   status.className="custom-webclip-status success";
+  }catch(error){
+   input.focus();
+   input.select();
+   input.setSelectionRange(0,value.length);
+   status.textContent="請長按上方網址，選擇「拷貝」。";
+   status.className="custom-webclip-status";
+  }
+ });
+})();
+</script>
+
 </script>
 
 
